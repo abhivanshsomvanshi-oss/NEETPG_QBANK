@@ -513,7 +513,10 @@ body {
 .qn-dot.current { border-color: var(--accent); box-shadow: 0 0 0 2px rgba(99,102,241,0.2); }
 .qn-dot.correct { background: var(--correct); color: white; border-color: var(--correct); }
 .qn-dot.wrong   { background: var(--wrong);   color: white; border-color: var(--wrong); }
-.qn-dot.answered { background: var(--accent); color: white; border-color: var(--accent); }
+.qn-dot.answered { background: var(--correct); color: white; border-color: var(--correct); }
+.qn-dot.visited { background: var(--wrong); color: white; border-color: var(--wrong); }
+.qn-dot.marked { background: #a855f7; color: white; border-color: #a855f7; }
+.qn-dot.marked-answered { background: linear-gradient(135deg, #a855f7 50%, var(--correct) 50%); color: white; border-color: #a855f7; }
 
 /* ===== REVIEW SCREEN ===== */
 .review-card {
@@ -668,6 +671,7 @@ body {
   <div class="topbar">
     <span class="topbar-logo">📚 QBank Hub</span>
     <span class="topbar-title"></span>
+    <div class="topbar-back" onclick="showStats()" title="My Stats" style="margin-left:auto">📊</div>
     <div class="topbar-back" onclick="showUploadPlatform()" title="Add Platform">＋</div>
   </div>
   <div class="page-wrap">
@@ -750,6 +754,7 @@ body {
       </div>
     </div>
     <div class="subj-actions">
+      <div class="subj-action-btn" onclick="showAddQuestionsModal()" style="border-color:var(--accent);color:var(--accent-light)">＋ Add Questions</div>
       <div class="subj-action-btn" onclick="resetSubject()">🔄 Reset Subject</div>
       <div class="subj-action-btn danger" onclick="clearSubjectWrong()">🗑 Clear Wrong Deck</div>
     </div>
@@ -762,15 +767,14 @@ body {
   <div class="quiz-topbar">
     <div class="quiz-topbar-row1">
       <div class="quiz-exit-btn" onclick="exitQuiz()">✕</div>
-      <div class="quiz-q-num" id="quiz-qnum">1 / 25</div>
+      <div class="quiz-q-num" id="quiz-qnum">1 / 50</div>
       <div class="quiz-title" id="quiz-subtitle"></div>
     </div>
     <div class="quiz-progress-row"><div class="quiz-progress-fill" id="quiz-prog-fill" style="width:0%"></div></div>
     <div class="timer-strip" id="timer-strip">
       <span style="font-size:0.85rem">⏱</span>
-      <div class="timer-val" id="timer-val">60</div>
+      <div class="timer-val" id="timer-val">45:00</div>
       <div class="timer-track"><div class="timer-fill" id="timer-fill" style="width:100%;background:var(--correct)"></div></div>
-      <div class="timer-extra-tag" id="timer-extra-tag">+30s</div>
     </div>
   </div>
 
@@ -795,10 +799,12 @@ body {
     <div class="swipe-hint" id="swipe-hint"><span class="swipe-hint-arrow">←</span> Swipe left for next question <span class="swipe-hint-arrow" style="transform:scaleX(-1)">←</span></div>
   </div>
 
-  <div class="quiz-controls">
-    <button class="ctrl-btn ctrl-prev" id="ctrl-prev" onclick="quizPrev()">←</button>
-    <button class="ctrl-btn ctrl-submit" id="ctrl-submit" onclick="quizSubmit()">Submit Answer</button>
-    <button class="ctrl-btn ctrl-next" id="ctrl-next" onclick="quizNext()">→</button>
+  <div class="quiz-controls" style="flex-wrap:wrap;gap:6px">
+    <button class="ctrl-btn ctrl-prev" id="ctrl-prev" onclick="quizPrev()">← Prev</button>
+    <button class="ctrl-btn" id="ctrl-clear" onclick="clearResponse()" style="background:var(--card2)">Clear</button>
+    <button class="ctrl-btn" id="ctrl-mark" onclick="markForReviewNext()" style="background:#a855f7;color:white">Mark for Review &amp; Next</button>
+    <button class="ctrl-btn ctrl-submit" id="ctrl-save" onclick="saveAndNext()">Save &amp; Next</button>
+    <button class="ctrl-btn ctrl-next" id="ctrl-next" onclick="quizNext()" style="display:none">→</button>
   </div>
 </div>
 
@@ -840,6 +846,50 @@ body {
   </div>
 </div>
 
+<!-- ===== REVIEW WITHOUT EXPLANATION SCREEN ===== -->
+<div class="screen" id="screen-review-noexp">
+  <div class="topbar">
+    <div class="topbar-back" onclick="finishReviewNoExp()">←</div>
+    <span class="topbar-logo">Review (No Explanation)</span>
+    <span class="topbar-title" id="rne-title"></span>
+  </div>
+  <div class="page-wrap">
+    <p style="color:var(--t2);font-size:0.85rem;margin-bottom:14px">Wrong options are shown in red, correct in green. Tag why each one went wrong — this builds your mistake-pattern data.</p>
+    <div id="rne-list"></div>
+    <button class="modal-btn mb-primary" style="width:100%;margin-top:10px" onclick="finishReviewNoExp()">Done</button>
+  </div>
+</div>
+
+<!-- ===== STATS / DATA SCREEN ===== -->
+<div class="screen" id="screen-stats">
+  <div class="topbar">
+    <div class="topbar-back" onclick="goPlatforms()">←</div>
+    <span class="topbar-logo">📊 My Stats</span>
+    <span class="topbar-title"></span>
+  </div>
+  <div class="page-wrap">
+    <div class="section-header"><span class="section-title">Today</span></div>
+    <div class="stats-strip" id="stats-today-strip"></div>
+
+    <div class="section-header" style="margin-top:20px"><span class="section-title">Mistake Breakdown (Today)</span></div>
+    <div class="stats-strip">
+      <div class="stat-card"><div class="stat-val w" id="st-silly">0</div><div class="stat-label">Silly Mistakes</div></div>
+      <div class="stat-card"><div class="stat-val w" id="st-concept">0</div><div class="stat-label">Concept Gaps</div></div>
+      <div class="stat-card"><div class="stat-val w" id="st-fact">0</div><div class="stat-label">Facts Unknown</div></div>
+    </div>
+
+    <div class="section-header" style="margin-top:20px"><span class="section-title">Overall (Lifetime)</span></div>
+    <div class="stats-strip">
+      <div class="stat-card"><div class="stat-val a" id="st-overall-total">0</div><div class="stat-label">Total Qs</div></div>
+      <div class="stat-card"><div class="stat-val c" id="st-overall-correct">0</div><div class="stat-label">Correct</div></div>
+      <div class="stat-card"><div class="stat-val w" id="st-overall-wrong">0</div><div class="stat-label">Wrong</div></div>
+    </div>
+
+    <div class="section-header" style="margin-top:20px"><span class="section-title">Recent Days</span></div>
+    <div id="stats-history-list"></div>
+  </div>
+</div>
+
 <!-- ===== MODALS ===== -->
 <!-- Session Complete -->
 <div class="modal-overlay" id="modal-complete">
@@ -862,25 +912,13 @@ body {
       <div class="modal-stat"><div class="modal-stat-val s" id="mc-skip">0</div><div class="modal-stat-label">Skipped</div></div>
     </div>
     <div class="modal-btns">
-      <button class="modal-btn mb-primary" onclick="goToReview()">Review Answers</button>
+      <button class="modal-btn mb-primary" onclick="goToReview()">Review with Explanation</button>
+      <button class="modal-btn mb-warn" onclick="goToReviewNoExp()">Review without Explanation</button>
       <button class="modal-btn mb-secondary" onclick="closeCompleteModal()">Back to Subject</button>
     </div>
   </div>
 </div>
 
-<!-- Extra Time -->
-<div class="modal-overlay extra-time-modal" id="modal-extra-time">
-  <div class="modal">
-    <span class="modal-icon">⏰</span>
-    <h2>Time's Up!</h2>
-    <p class="modal-sub">Want 30 extra seconds?</p>
-    <div class="extra-time-count" id="extra-decide-count">8</div>
-    <div class="modal-btns">
-      <button class="modal-btn mb-warn" onclick="grantExtraTime()">Yes, +30 seconds</button>
-      <button class="modal-btn mb-secondary" onclick="skipExtraTime()">No, next question</button>
-    </div>
-  </div>
-</div>
 
 <!-- Platform Upload -->
 <div class="modal-overlay platform-upload-modal" id="modal-upload">
@@ -901,6 +939,27 @@ body {
   </div>
 </div>
 
+<!-- Add Questions to Subject Modal -->
+<div class="modal-overlay platform-upload-modal" id="modal-add-questions">
+  <div class="modal" style="text-align:left;max-width:440px">
+    <h2 style="font-size:1.2rem;margin-bottom:6px">＋ Add Questions to <span id="aq-subject-name" style="color:var(--accent-light)"></span></h2>
+    <p style="color:var(--t2);font-size:0.85rem;margin-bottom:16px">Upload an HTML quiz file from any source. Questions will be parsed, checked for duplicates, and appended as new Sets in this subject.</p>
+    <div class="upload-drop-zone" id="aq-drop-zone" onclick="document.getElementById('aq-file-input').click()">
+      <input type="file" id="aq-file-input" accept=".json,.html" onchange="handleAddQuestionsFile(this)">
+      <div id="aq-drop-content">
+        <div style="font-size:2rem;margin-bottom:8px">📂</div>
+        <div style="font-weight:600;color:var(--t1)">Click to select HTML/JSON file</div>
+        <div style="font-size:0.78rem;color:var(--t2);margin-top:4px">App will auto-detect questions and merge them</div>
+      </div>
+    </div>
+    <div id="aq-preview" style="display:none;background:var(--card2);border-radius:10px;padding:12px 14px;margin-bottom:12px;font-size:0.82rem;color:var(--t2)"></div>
+    <div style="display:flex;gap:8px;margin-top:8px">
+      <button class="modal-btn mb-primary" style="flex:1" id="aq-confirm-btn" onclick="confirmAddQuestions()" disabled>Add Questions</button>
+      <button class="modal-btn mb-secondary" style="flex:1" onclick="closeAddQuestionsModal()">Cancel</button>
+    </div>
+  </div>
+</div>
+
 <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
 <script>
 // ==================== STATE ====================
@@ -916,11 +975,13 @@ let currentSubject = null;
 let currentFolderIdx = null;
 let quizQuestions = []; // current quiz question objects
 let quizAnswers = {};   // idx -> selectedOption (A/B/C/D index)
-let quizSubmitted = {}; // idx -> true
-let quizMarkedWrong = {}; // idx -> true (manual marks)
+let quizSubmitted = {}; // idx -> true (visited/processed via Save&Next or Mark&Next)
+let quizMarkedWrong = {}; // idx -> true (marked for review)
+let quizVisited = {};   // idx -> true (question opened at least once)
 let quizCurrentIdx = 0;
 let quizReviewMode = false;
 let quizIsWrongDeck = false;
+let quizIsLastSet = false; // leftover/last partial set -> per-question 1 min timer
 let timerSec = 60;
 let timerInterval = null;
 let extraTimeUsed = false;
@@ -939,17 +1000,35 @@ const SUBJECT_ICONS = {
 };
 
 // ==================== DATA ACCESS ====================
-function getPlatformQuestions(platform) {
-  if (platform === 'main') return allQuestions;
-  const pd = LS.get('platform_' + platform, {questions:[]});
-  return pd.questions || [];
+function getExtraQuestions(platform) {
+  // User-added questions via "Add Questions to Subject" — stored separately so we
+  // never have to mutate the baked-in allQuestions array.
+  return LS.get('extra_questions_' + platform, []);
 }
+function saveExtraQuestions(platform, list) {
+  LS.set('extra_questions_' + platform, list);
+}
+
+function getPlatformQuestions(platform) {
+  if (platform === 'main') {
+    const extra = getExtraQuestions('main');
+    return extra.length ? allQuestions.concat(extra) : allQuestions;
+  }
+  const pd = LS.get('platform_' + platform, {questions:[]});
+  const base = pd.questions || [];
+  const extra = getExtraQuestions(platform);
+  return extra.length ? base.concat(extra) : base;
+}
+
+const SET_SIZE = 50;
+const SET_TIME_SEC = 45 * 60; // 45 min per full set
+const LASTSET_PERQ_SEC = 60;  // 1 min per question, only for leftover/last partial set
 
 function getSubfolders(platform, subject) {
   const qs = getPlatformQuestions(platform).filter(q => q.category === subject);
   const folders = [];
-  for (let i = 0; i < qs.length; i += 25) {
-    const chunk = qs.slice(i, i+25);
+  for (let i = 0; i < qs.length; i += SET_SIZE) {
+    const chunk = qs.slice(i, i+SET_SIZE);
     folders.push({ name: `Set ${folders.length+1}`, questions: chunk });
   }
   return folders;
@@ -967,36 +1046,30 @@ function progressKey(platform, subject, folderIdx) {
   return `prog_${platform}_${subject}_${folderIdx}`;
 }
 function getProgress(platform, subject, folderIdx) {
-  return LS.get(progressKey(platform, subject, folderIdx), {answers:{},submitted:{},markedWrong:{}});
+  return LS.get(progressKey(platform, subject, folderIdx), {answers:{},submitted:{},markedWrong:{},visited:{}});
 }
 function saveProgress(platform, subject, folderIdx) {
   LS.set(progressKey(platform, subject, folderIdx), {
     answers: quizAnswers,
     submitted: quizSubmitted,
-    markedWrong: quizMarkedWrong
+    markedWrong: quizMarkedWrong,
+    visited: quizVisited
   });
 }
 
 function getLifetimeStats() {
-  const qs = allQuestions;
-  const platforms = LS.get('platforms', []);
-  let total = 0, correct = 0, wrong = 0;
-  // Scan all progress keys
-  for (let i = 0; i < localStorage.length; i++) {
-    const key = localStorage.key(i);
-    if (!key.startsWith('prog_')) continue;
-    const prog = LS.get(key, {});
-    Object.keys(prog.submitted || {}).forEach(idx => {
-      total++;
-      // Need question + answer to determine if correct
-    });
-  }
   return LS.get('lifetime_stats', {total:0, correct:0, wrong:0});
 }
-
 function recordAnswer(isCorrect) {
-  const lt = LS.get('lifetime_stats', {total:0,correct:0,wrong:0});
+  const lt = getLifetimeStats();
   lt.total++; isCorrect ? lt.correct++ : lt.wrong++;
+  LS.set('lifetime_stats', lt);
+}
+function recordAnswerBatch(correctCount, wrongCount) {
+  const lt = getLifetimeStats();
+  lt.total += correctCount + wrongCount;
+  lt.correct += correctCount;
+  lt.wrong += wrongCount;
   LS.set('lifetime_stats', lt);
 }
 
@@ -1019,6 +1092,34 @@ function addToGlobalWrongDeck(qId) {
 }
 function removeFromGlobalWrongDeck(qId) {
   LS.set('global_wrong_deck', getGlobalWrongDeck().filter(id => id !== qId));
+}
+
+// ==================== PLATFORM-WIDE WRONG QUESTIONS DECK ====================
+// Aggregates every wrong question across all subjects within a platform into a
+// virtual "Wrong Questions" subject, itself chunked into SET_SIZE-question sets.
+const WRONG_SUBJECT = '__WRONG__';
+function getPlatformWrongDeck(platform) {
+  return LS.get(`platform_wrong_${platform}`, []);
+}
+function addToPlatformWrongDeck(platform, qId) {
+  const d = getPlatformWrongDeck(platform);
+  if (!d.includes(qId)) { d.push(qId); LS.set(`platform_wrong_${platform}`, d); }
+}
+function removeFromPlatformWrongDeck(platform, qId) {
+  LS.set(`platform_wrong_${platform}`, getPlatformWrongDeck(platform).filter(id => id !== qId));
+}
+function getWrongQuestionsList(platform) {
+  const ids = getPlatformWrongDeck(platform);
+  if (!ids.length) return [];
+  const all = getPlatformQuestions(platform);
+  const byId = {};
+  all.forEach(q => { byId[q.id] = q; });
+  return ids.map(id => byId[id]).filter(Boolean);
+}
+// Returns the right question list for a subject name, handling the virtual Wrong Questions subject
+function getQuestionsForSubject(platform, subject) {
+  if (subject === WRONG_SUBJECT) return getWrongQuestionsList(platform);
+  return getPlatformQuestions(platform).filter(q => q.category === subject);
 }
 
 // ==================== PLATFORM REGISTRY ====================
@@ -1076,7 +1177,7 @@ function renderPlatformList(platforms) {
     let totalAttempted = 0;
     Object.keys(subjects).forEach(subj => {
       const subjQs = subjects[subj];
-      const totalFolders = Math.ceil(subjQs.length / 25);
+      const totalFolders = Math.ceil(subjQs.length / SET_SIZE);
       for (let fi=0; fi<totalFolders; fi++) {
         const prog = getProgress(p.id, subj, fi);
         totalAttempted += Object.keys(prog.submitted||{}).length;
@@ -1128,6 +1229,38 @@ function deletePlatform(platformId, platformName) {
 
 function goPlatforms() { initPlatformsHub(); }
 
+function showStats() {
+  showScreen('screen-stats');
+  const today = getDailyStats();
+  document.getElementById('stats-today-strip').innerHTML = `
+    <div class="stat-card"><div class="stat-val a">${today.sets||0}</div><div class="stat-label">Sets Solved</div></div>
+    <div class="stat-card"><div class="stat-val w">${today.total||0}</div><div class="stat-label">Mistakes Tagged</div></div>`;
+  document.getElementById('st-silly').textContent = today.silly||0;
+  document.getElementById('st-concept').textContent = today.concept||0;
+  document.getElementById('st-fact').textContent = today.fact||0;
+
+  const lt = getLifetimeStats();
+  document.getElementById('st-overall-total').textContent = lt.total||0;
+  document.getElementById('st-overall-correct').textContent = lt.correct||0;
+  document.getElementById('st-overall-wrong').textContent = lt.wrong||0;
+
+  // Last 7 days history
+  const histEl = document.getElementById('stats-history-list');
+  histEl.innerHTML = '';
+  for (let i=0; i<7; i++) {
+    const d = new Date();
+    d.setDate(d.getDate()-i);
+    const key = `${d.getFullYear()}-${(d.getMonth()+1).toString().padStart(2,'0')}-${d.getDate().toString().padStart(2,'0')}`;
+    const s = getDailyStats(key);
+    if (!s.sets && !s.total) continue;
+    const row = document.createElement('div');
+    row.style.cssText = 'display:flex;justify-content:space-between;padding:10px 14px;background:var(--card);border-radius:10px;margin-bottom:8px;font-size:0.85rem';
+    row.innerHTML = `<span>${key}</span><span>Sets: ${s.sets||0} · Silly: ${s.silly||0} · Concept: ${s.concept||0} · Fact: ${s.fact||0}</span>`;
+    histEl.appendChild(row);
+  }
+  if (!histEl.children.length) histEl.innerHTML = '<div style="color:var(--t2);font-size:0.85rem">No history yet.</div>';
+}
+
 // ==================== PER-PLATFORM SUBJECTS SCREEN ====================
 function initHome(platformName) {
   showScreen('screen-home');
@@ -1145,10 +1278,10 @@ function initHome(platformName) {
   const subjects = getSubjects(currentPlatform);
   Object.keys(subjects).forEach(subj => {
     const subjQs = subjects[subj];
-    const totalFolders = Math.ceil(subjQs.length / 25);
+    const totalFolders = Math.ceil(subjQs.length / SET_SIZE);
     for (let fi=0; fi<totalFolders; fi++) {
       const prog = getProgress(currentPlatform, subj, fi);
-      const chunk = subjQs.slice(fi*25, (fi+1)*25);
+      const chunk = subjQs.slice(fi*SET_SIZE, (fi+1)*SET_SIZE);
       Object.keys(prog.submitted||{}).forEach(idx => {
         pTotal++;
         const q = chunk[parseInt(idx)];
@@ -1177,16 +1310,16 @@ function renderSubjectList() {
   const sortedSubjects = Object.keys(subjects).sort();
   sortedSubjects.forEach(subj => {
     const qs = subjects[subj];
-    const totalFolders = Math.ceil(qs.length / 25);
+    const totalFolders = Math.ceil(qs.length / SET_SIZE);
     let completedFolders = 0, totalAttempted = 0, totalCorrect = 0, totalWrong = 0;
 
     for (let fi = 0; fi < totalFolders; fi++) {
       const prog = getProgress(currentPlatform, subj, fi);
-      const sub = Object.keys(prog.submitted || {});
-      if (sub.length === Math.min(25, qs.length - fi*25)) completedFolders++;
-      totalAttempted += sub.length;
-      const chunk = qs.slice(fi*25, (fi+1)*25);
-      sub.forEach(idx => {
+      const answeredKeys = Object.keys(prog.answers || {});
+      const chunk = qs.slice(fi*SET_SIZE, (fi+1)*SET_SIZE);
+      if (answeredKeys.length === chunk.length) completedFolders++;
+      totalAttempted += answeredKeys.length;
+      answeredKeys.forEach(idx => {
         const q = chunk[parseInt(idx)];
         const ans = prog.answers[idx];
         if (q && ans !== undefined && q.options[ans] && q.options[ans].is_correct) totalCorrect++;
@@ -1217,6 +1350,28 @@ function renderSubjectList() {
       <span class="chevron">›</span>`;
     list.appendChild(item);
   });
+
+  // Virtual "Wrong Questions" subject — aggregates wrong answers across all subjects in this platform
+  const pwd = getPlatformWrongDeck(currentPlatform);
+  if (pwd.length > 0) {
+    const wQs = getWrongQuestionsList(currentPlatform);
+    const wFolders = Math.ceil(wQs.length / SET_SIZE);
+    const witem = document.createElement('div');
+    witem.className = 'subject-item';
+    witem.style.borderColor = 'var(--wrong)';
+    witem.onclick = () => openSubject(WRONG_SUBJECT);
+    witem.innerHTML = `
+      <div class="subject-icon">❌</div>
+      <div class="subject-info">
+        <div class="subject-name" style="color:var(--wrong)">Wrong Questions</div>
+        <div class="subject-meta">${wQs.length} questions · ${wFolders} sets</div>
+      </div>
+      <div class="subject-right">
+        <span class="subject-badge new" style="background:var(--wrong-bg);color:var(--wrong)">Retry</span>
+      </div>
+      <span class="chevron">›</span>`;
+    list.appendChild(witem);
+  }
 }
 
 let subjectSortMode = 'alpha';
@@ -1230,26 +1385,29 @@ function sortSubjects() {
 function openSubject(subject) {
   currentSubject = subject;
   showScreen('screen-subject');
-  document.getElementById('subj-topbar-name').textContent = subject;
-  document.getElementById('subj-icon').textContent = SUBJECT_ICONS[subject]||'📚';
-  document.getElementById('subj-name').textContent = subject;
+  const displayName = subject === WRONG_SUBJECT ? 'Wrong Questions' : subject;
+  document.getElementById('subj-topbar-name').textContent = displayName;
+  document.getElementById('subj-icon').textContent = subject === WRONG_SUBJECT ? '❌' : (SUBJECT_ICONS[subject]||'📚');
+  document.getElementById('subj-name').textContent = displayName;
 
-  const qs = getPlatformQuestions(currentPlatform).filter(q => q.category === subject);
+  const qs = getQuestionsForSubject(currentPlatform, subject);
   document.getElementById('subj-total').textContent = `${qs.length} questions`;
 
-  // Stats
+  // Stats based on saved answers
   let totalAttempted=0, totalCorrect=0, totalWrong=0;
-  const totalFolders = Math.ceil(qs.length/25);
-  for (let fi=0;fi<totalFolders;fi++) {
-    const prog = getProgress(currentPlatform, subject, fi);
-    const chunk = qs.slice(fi*25,(fi+1)*25);
-    Object.keys(prog.submitted||{}).forEach(idx => {
-      totalAttempted++;
-      const q = chunk[parseInt(idx)];
-      const ans = prog.answers[idx];
-      if (q && ans!==undefined && q.options[ans]?.is_correct) totalCorrect++;
-      else if (q && ans!==undefined) totalWrong++;
-    });
+  if (subject !== WRONG_SUBJECT) {
+    const totalFolders = Math.ceil(qs.length/SET_SIZE);
+    for (let fi=0;fi<totalFolders;fi++) {
+      const prog = getProgress(currentPlatform, subject, fi);
+      const chunk = qs.slice(fi*SET_SIZE,(fi+1)*SET_SIZE);
+      Object.keys(prog.answers||{}).forEach(idx => {
+        totalAttempted++;
+        const q = chunk[parseInt(idx)];
+        const ans = prog.answers[idx];
+        if (q && ans!==undefined && q.options[ans]?.is_correct) totalCorrect++;
+        else if (q && ans!==undefined) totalWrong++;
+      });
+    }
   }
   document.getElementById('subj-stat-done').textContent = totalAttempted;
   document.getElementById('subj-stat-correct').textContent = totalCorrect;
@@ -1261,20 +1419,20 @@ function openSubject(subject) {
 function renderSubfolderList(subject, qs) {
   const list = document.getElementById('subfolder-list');
   list.innerHTML = '';
-  const totalFolders = Math.ceil(qs.length/25);
+  const totalFolders = Math.ceil(qs.length/SET_SIZE);
 
   for (let fi=0; fi<totalFolders; fi++) {
-    const chunk = qs.slice(fi*25,(fi+1)*25);
+    const chunk = qs.slice(fi*SET_SIZE,(fi+1)*SET_SIZE);
     const prog = getProgress(currentPlatform, subject, fi);
     let correct=0, wrong=0, attempted=0;
-    Object.keys(prog.submitted||{}).forEach(idx => {
+    Object.keys(prog.answers||{}).forEach(idx => {
       attempted++;
       const q = chunk[parseInt(idx)];
       const ans = prog.answers[idx];
       if (q && ans!==undefined && q.options[ans]?.is_correct) correct++;
       else wrong++;
     });
-    const isDone = attempted === chunk.length;
+    const isDone = attempted === chunk.length && chunk.length > 0;
     const isPartial = attempted > 0 && !isDone;
     const pct = chunk.length > 0 ? Math.round(attempted/chunk.length*100) : 0;
     const accPct = attempted > 0 ? Math.round(correct/attempted*100) : 0;
@@ -1286,7 +1444,7 @@ function renderSubfolderList(subject, qs) {
     item.innerHTML = `
       <div class="subfolder-num">${isDone?'✓':fi+1}</div>
       <div class="subfolder-info">
-        <div class="subfolder-name">Set ${fi+1}</div>
+        <div class="subfolder-name">Set ${fi+1}${attempted>0?` <span style="font-weight:500;font-size:0.78rem;color:${accPct>=75?'var(--correct)':accPct>=50?'var(--warn)':'var(--wrong)'}">— ${correct}/${chunk.length} (${accPct}%)</span>`:''}</div>
         <div class="subfolder-meta">
           <span>${chunk.length} questions</span>
           ${attempted>0?`<span class="correct-pill">✓ ${correct}</span><span class="wrong-pill">✗ ${wrong}</span>`:''}
@@ -1335,15 +1493,27 @@ function openWrongDeck() {
 
 function resetSubject() {
   if (!confirm(`Reset ALL progress for ${currentSubject}? This cannot be undone.`)) return;
-  const qs = getPlatformQuestions(currentPlatform).filter(q => q.category === currentSubject);
-  const totalFolders = Math.ceil(qs.length/25);
+  const qs = getQuestionsForSubject(currentPlatform, currentSubject);
+  const totalFolders = Math.ceil(qs.length/SET_SIZE);
   for (let fi=0;fi<totalFolders;fi++) LS.del(progressKey(currentPlatform, currentSubject, fi));
-  LS.del(`wrong_deck_${currentPlatform}_${currentSubject}`);
-  openSubject(currentSubject);
+  if (currentSubject === WRONG_SUBJECT) {
+    LS.del(`platform_wrong_${currentPlatform}`);
+    initHome();
+  } else {
+    LS.del(`wrong_deck_${currentPlatform}_${currentSubject}`);
+    openSubject(currentSubject);
+  }
   toast('Subject reset!');
 }
 
 function clearSubjectWrong() {
+  if (currentSubject === WRONG_SUBJECT) {
+    if (!confirm('Clear the entire Wrong Questions deck for this platform?')) return;
+    LS.del(`platform_wrong_${currentPlatform}`);
+    goSubject();
+    toast('Wrong Questions deck cleared!');
+    return;
+  }
   if (!confirm(`Clear wrong deck for ${currentSubject}?`)) return;
   LS.del(`wrong_deck_${currentPlatform}_${currentSubject}`);
   openSubject(currentSubject);
@@ -1352,45 +1522,59 @@ function clearSubjectWrong() {
 
 // ==================== QUIZ ENGINE ====================
 function openQuiz(subject, folderIdx, reviewMode) {
-  const qs = getPlatformQuestions(currentPlatform).filter(q => q.category === subject);
-  const chunk = qs.slice(folderIdx*25, (folderIdx+1)*25);
+  const qs = getQuestionsForSubject(currentPlatform, subject);
+  const chunk = qs.slice(folderIdx*SET_SIZE, (folderIdx+1)*SET_SIZE);
+  const totalFolders = Math.ceil(qs.length / SET_SIZE);
+  const isLastSet = (folderIdx === totalFolders - 1) && chunk.length < SET_SIZE;
   currentFolderIdx = folderIdx;
   quizIsWrongDeck = false;
-  startQuizWithQuestions(subject, folderIdx, chunk, reviewMode);
+  startQuizWithQuestions(subject, folderIdx, chunk, reviewMode, isLastSet);
 }
 
-function startQuizWithQuestions(subject, folderIdx, questions, reviewMode=false) {
+function startQuizWithQuestions(subject, folderIdx, questions, reviewMode=false, isLastSet=false) {
   currentSubject = subject;
   currentFolderIdx = folderIdx;
   quizQuestions = questions;
   quizReviewMode = reviewMode;
+  quizIsLastSet = isLastSet && !reviewMode;
 
   if (!reviewMode && folderIdx >= 0) {
     const prog = getProgress(currentPlatform, subject, folderIdx);
     quizAnswers = {...(prog.answers||{})};
     quizSubmitted = {...(prog.submitted||{})};
     quizMarkedWrong = {...(prog.markedWrong||{})};
+    quizVisited = {...(prog.visited||{})};
   } else {
-    quizAnswers = {}; quizSubmitted = {}; quizMarkedWrong = {};
+    quizAnswers = {}; quizSubmitted = {}; quizMarkedWrong = {}; quizVisited = {};
   }
 
   quizCurrentIdx = 0;
 
   const setLabel = folderIdx === -1 ? 'Wrong Deck' : folderIdx === -999 ? 'Global Wrong Deck' : `Set ${folderIdx+1}`;
-  document.getElementById('quiz-subtitle').textContent = `${subject} — ${setLabel}`;
+  const subjDisplay = subject === WRONG_SUBJECT ? 'Wrong Questions' : subject;
+  document.getElementById('quiz-subtitle').textContent = `${subjDisplay} — ${setLabel}`;
 
   showScreen('screen-quiz');
   buildQuickNav();
+  if (!reviewMode) {
+    if (quizIsLastSet) {
+      stopTimer();
+    } else {
+      startSetTimer();
+    }
+  } else {
+    stopTimer();
+  }
   renderQuestion(0);
 }
 
 function renderQuestion(idx) {
   quizCurrentIdx = idx;
-  disableSwipeToNext(); // reset swipe on each new question
+  quizVisited[idx] = true;
+  disableSwipeToNext();
   const hint = document.getElementById('swipe-hint');
   if (hint) hint.style.opacity = '0';
   const q = quizQuestions[idx];
-  const isSubmitted = !!quizSubmitted[idx];
 
   // Top
   document.getElementById('quiz-qnum').textContent = `${idx+1} / ${quizQuestions.length}`;
@@ -1428,13 +1612,13 @@ function renderQuestion(idx) {
     }
   });
 
-  // Options
+  // Options — in review mode show correctness colors; otherwise just selection state (no reveal)
   const optsEl = document.getElementById('options-list');
   optsEl.innerHTML = '';
   q.options.forEach((opt, oi) => {
     const btn = document.createElement('button');
     let cls = 'option-btn';
-    if (isSubmitted || quizReviewMode) {
+    if (quizReviewMode) {
       cls += ' disabled';
       if (opt.is_correct) cls += ' correct';
       else if (quizAnswers[idx] === oi) cls += ' wrong';
@@ -1442,37 +1626,37 @@ function renderQuestion(idx) {
       cls += ' selected';
     }
     btn.className = cls;
-    btn.onclick = () => !isSubmitted && !quizReviewMode && selectOption(oi);
+    btn.onclick = () => !quizReviewMode && selectOption(oi);
     btn.innerHTML = `<span class="opt-letter">${opt.id}</span><span class="opt-text">${opt.text}</span>`;
     optsEl.appendChild(btn);
   });
 
-  // Result indicator
-  const ri = document.getElementById('result-indicator');
-  ri.className = 'result-indicator';
-  if (isSubmitted && quizAnswers[idx] !== undefined) {
-    const isCorrect = q.options[quizAnswers[idx]]?.is_correct;
-    ri.className = 'result-indicator ' + (isCorrect?'correct':'wrong');
-    ri.innerHTML = isCorrect ? '✓ Correct!' : '✗ Wrong — see explanation below';
-  } else if (isSubmitted) {
-    ri.className = 'result-indicator wrong';
-    ri.innerHTML = '⏭ Skipped';
-  }
-
-  // Explanation
+  // Explanation only shown in review-with-explanation mode
   const expBox = document.getElementById('explanation-box');
   const expBody = document.getElementById('exp-body');
-  if (isSubmitted || quizReviewMode) {
+  const ri = document.getElementById('result-indicator');
+  if (quizReviewMode) {
     expBody.innerHTML = (q.explanation||'').trim() || '<em style="color:var(--t3)">No explanation available.</em>';
     expBox.classList.add('show');
+    const ans = quizAnswers[idx];
+    if (ans!==undefined) {
+      const isCorrect = q.options[ans]?.is_correct;
+      ri.className = 'result-indicator ' + (isCorrect?'correct':'wrong');
+      ri.innerHTML = isCorrect ? '✓ Correct!' : '✗ Wrong';
+    } else {
+      ri.className = 'result-indicator wrong';
+      ri.innerHTML = '⏭ Not Attempted';
+    }
   } else {
     expBox.classList.remove('show');
+    ri.className = 'result-indicator';
+    ri.innerHTML = '';
   }
 
-  // SS row + mark button
+  // ss-row only relevant in review mode now
   const ssRow = document.getElementById('ss-row');
   const markBtn = document.getElementById('mark-wrong-btn');
-  if (isSubmitted || quizReviewMode) {
+  if (quizReviewMode) {
     ssRow.classList.add('show');
     markBtn.textContent = quizMarkedWrong[idx] ? '⚑ Marked Wrong' : '⚑ Mark Wrong';
     markBtn.style.background = quizMarkedWrong[idx] ? 'var(--wrong)' : '';
@@ -1483,72 +1667,76 @@ function renderQuestion(idx) {
 
   // Controls
   document.getElementById('ctrl-prev').disabled = (idx===0);
-  document.getElementById('ctrl-submit').style.display = (isSubmitted||quizReviewMode) ? 'none' : 'flex';
-  document.getElementById('ctrl-next').textContent = idx===quizQuestions.length-1 ? '→ Done' : '→';
-  // If already submitted or review mode, enable swipe immediately
-  if (isSubmitted || quizReviewMode) enableSwipeToNext();
+  const ctrlClear = document.getElementById('ctrl-clear');
+  const ctrlMark = document.getElementById('ctrl-mark');
+  const ctrlSave = document.getElementById('ctrl-save');
+  const ctrlNext = document.getElementById('ctrl-next');
+  if (quizReviewMode) {
+    if (ctrlClear) ctrlClear.style.display='none';
+    if (ctrlMark) ctrlMark.style.display='none';
+    if (ctrlSave) ctrlSave.style.display='none';
+    if (ctrlNext) { ctrlNext.style.display='flex'; ctrlNext.textContent = idx===quizQuestions.length-1 ? '→ Done' : '→'; }
+    enableSwipeToNext();
+  } else {
+    if (ctrlClear) ctrlClear.style.display='flex';
+    if (ctrlMark) ctrlMark.style.display='flex';
+    if (ctrlSave) { ctrlSave.style.display='flex'; ctrlSave.textContent = idx===quizQuestions.length-1 ? 'Save & Finish' : 'Save & Next'; }
+    if (ctrlNext) ctrlNext.style.display='none';
+  }
 
   updateQuickNav();
 
-  // Timer
-  if (!isSubmitted && !quizReviewMode) {
-    startTimer();
+  // Timer: master set timer runs continuously (not per-question) unless this is the
+  // leftover/last partial set, which uses a strict 1-min-per-question timer.
+  if (!quizReviewMode && quizIsLastSet) {
+    startLastSetQTimer();
+  } else if (!quizReviewMode) {
+    updateSetTimerUI();
   } else {
     stopTimer();
     document.getElementById('timer-val').textContent = '✓';
     document.getElementById('timer-fill').style.width = '0%';
   }
 
-  // Scroll top
   document.getElementById('q-card').scrollIntoView({behavior:'smooth', block:'start'});
 }
 
 function selectOption(oi) {
-  if (quizSubmitted[quizCurrentIdx] || quizReviewMode) return;
+  if (quizReviewMode) return;
   quizAnswers[quizCurrentIdx] = oi;
   renderQuestion(quizCurrentIdx);
 }
 
-function quizSubmit() {
-  if (quizAnswers[quizCurrentIdx] === undefined) {
-    toast('Please select an option first!'); return;
-  }
-  stopTimer();
-  quizSubmitted[quizCurrentIdx] = true;
-  const q = quizQuestions[quizCurrentIdx];
-  const isCorrect = q.options[quizAnswers[quizCurrentIdx]]?.is_correct || false;
-
-  recordAnswer(isCorrect);
-
-  // Wrong deck management
-  if (currentFolderIdx >= 0 && currentSubject) {
-    if (!isCorrect) {
-      addToWrongDeck(currentPlatform, currentSubject, q.id);
-    } else {
-      removeFromWrongDeck(currentPlatform, currentSubject, q.id);
-    }
-  }
-  if (quizIsWrongDeck) {
-    if (!isCorrect) {
-      addToGlobalWrongDeck(q.id);
-      quizMarkedWrong[quizCurrentIdx] = true;
-    } else {
-      removeFromGlobalWrongDeck(q.id);
-    }
-  }
-
+function persistAndAdvance() {
+  quizSubmitted[quizCurrentIdx] = true; // processed/visited marker
   saveProgress(currentPlatform, currentSubject, currentFolderIdx);
-  renderQuestion(quizCurrentIdx);
-
-  // Flash result + vibrate on wrong, then enable swipe to next
-  if (isCorrect) {
-    flashResult('correct');
+  if (quizCurrentIdx < quizQuestions.length-1) {
+    renderQuestion(quizCurrentIdx+1);
   } else {
-    flashResult('wrong');
-    if (navigator.vibrate) navigator.vibrate([120, 60, 120]);
+    finishQuiz();
   }
-  // Don't auto-advance — user must swipe to go next
-  enableSwipeToNext();
+}
+
+function saveAndNext() {
+  if (quizReviewMode) return;
+  persistAndAdvance();
+}
+
+function markForReviewNext() {
+  if (quizReviewMode) return;
+  quizMarkedWrong[quizCurrentIdx] = true;
+  persistAndAdvance();
+}
+
+function clearResponse() {
+  if (quizReviewMode) return;
+  delete quizAnswers[quizCurrentIdx];
+  renderQuestion(quizCurrentIdx);
+}
+
+function finishQuiz() {
+  stopTimer();
+  showCompleteModal();
 }
 
 // ==================== RESULT FLASH ====================
@@ -1620,11 +1808,11 @@ function toggleMarkWrong() {
   quizMarkedWrong[quizCurrentIdx] = !quizMarkedWrong[quizCurrentIdx];
   const q = quizQuestions[quizCurrentIdx];
   if (quizMarkedWrong[quizCurrentIdx]) {
-    addToGlobalWrongDeck(q.id);
-    toast('Added to global wrong deck');
+    addToPlatformWrongDeck(currentPlatform, q.id);
+    toast('Added to Wrong Questions deck');
   } else {
-    removeFromGlobalWrongDeck(q.id);
-    toast('Removed from global wrong deck');
+    removeFromPlatformWrongDeck(currentPlatform, q.id);
+    toast('Removed from Wrong Questions deck');
   }
   saveProgress(currentPlatform, currentSubject, currentFolderIdx);
   const btn = document.getElementById('mark-wrong-btn');
@@ -1649,94 +1837,98 @@ function updateQuickNav() {
   document.querySelectorAll('.qn-dot').forEach((dot,i) => {
     dot.className = 'qn-dot';
     if (i===quizCurrentIdx) dot.classList.add('current');
-    if (quizSubmitted[i]) {
+    const answered = quizAnswers[i] !== undefined;
+    const marked = !!quizMarkedWrong[i];
+    const visited = !!quizVisited[i];
+    if (quizReviewMode) {
       const q = quizQuestions[i];
-      const ans = quizAnswers[i];
-      if (ans!==undefined && q.options[ans]?.is_correct) dot.classList.add('correct');
-      else dot.classList.add('wrong');
-    } else if (quizAnswers[i]!==undefined) {
-      dot.classList.add('answered');
+      if (answered && q.options[quizAnswers[i]]?.is_correct) dot.classList.add('correct');
+      else if (answered) dot.classList.add('wrong');
+      return;
     }
+    if (marked && answered) dot.classList.add('marked-answered');
+    else if (marked) dot.classList.add('marked');
+    else if (answered) dot.classList.add('answered');
+    else if (visited) dot.classList.add('visited');
+    // else: default white = not visited
   });
 }
 
 // ==================== TIMER ====================
-function startTimer() {
+// Master 45-min timer for the whole set (runs continuously, not per-question)
+let setTimerSecLeft = SET_TIME_SEC;
+function startSetTimer() {
   stopTimer();
-  timerSec = 60; extraTimeUsed = false;
-  document.getElementById('timer-extra-tag').classList.remove('show');
-  updateTimerUI();
-  timerInterval = setInterval(tickTimer, 1000);
-}
-function stopTimer() { clearInterval(timerInterval); }
-function tickTimer() {
-  timerSec--;
-  updateTimerUI();
-  if (timerSec <= 0) {
-    stopTimer();
-    if (!quizSubmitted[quizCurrentIdx]) {
-      if (!extraTimeUsed) showExtraTimeModal();
-      else autoSkipQuestion();
+  setTimerSecLeft = SET_TIME_SEC;
+  timerInterval = setInterval(() => {
+    setTimerSecLeft--;
+    updateSetTimerUI();
+    if (setTimerSecLeft <= 0) {
+      stopTimer();
+      toast('⏰ Time up! Submitting your set...');
+      finishQuiz();
     }
-  }
+  }, 1000);
+  updateSetTimerUI();
 }
-function updateTimerUI() {
-  const total = extraTimeUsed ? 30 : 60;
-  const pct = Math.max(0, timerSec/total*100);
+function updateSetTimerUI() {
+  const m = Math.floor(Math.max(0,setTimerSecLeft)/60);
+  const s = Math.max(0,setTimerSecLeft)%60;
+  const color = setTimerSecLeft>300?'var(--correct)':setTimerSecLeft>60?'var(--warn)':'var(--wrong)';
+  document.getElementById('timer-val').textContent = `${m}:${s.toString().padStart(2,'0')}`;
+  document.getElementById('timer-val').style.color = color;
+  document.getElementById('timer-fill').style.width = Math.max(0,(setTimerSecLeft/SET_TIME_SEC*100))+'%';
+  document.getElementById('timer-fill').style.background = color;
+}
+
+// 1-min-per-question timer, used ONLY for the leftover/last partial set
+function startLastSetQTimer() {
+  stopTimer();
+  timerSec = LASTSET_PERQ_SEC;
+  updateLastSetQTimerUI();
+  timerInterval = setInterval(() => {
+    timerSec--;
+    updateLastSetQTimerUI();
+    if (timerSec <= 0) {
+      stopTimer();
+      persistAndAdvance();
+    }
+  }, 1000);
+}
+function updateLastSetQTimerUI() {
+  const pct = Math.max(0, timerSec/LASTSET_PERQ_SEC*100);
   const color = timerSec>20?'var(--correct)':timerSec>10?'var(--warn)':'var(--wrong)';
   document.getElementById('timer-val').textContent = timerSec;
   document.getElementById('timer-val').style.color = color;
   document.getElementById('timer-fill').style.width = pct+'%';
   document.getElementById('timer-fill').style.background = color;
 }
-function showExtraTimeModal() {
-  document.getElementById('modal-extra-time').classList.add('show');
-  let c=8;
-  document.getElementById('extra-decide-count').textContent = c;
-  extraDecideInterval = setInterval(() => {
-    c--;
-    document.getElementById('extra-decide-count').textContent = c;
-    if (c<=0) { clearInterval(extraDecideInterval); skipExtraTime(); }
-  }, 1000);
-}
-function grantExtraTime() {
-  clearInterval(extraDecideInterval);
-  document.getElementById('modal-extra-time').classList.remove('show');
-  extraTimeUsed = true;
-  timerSec = 30;
-  document.getElementById('timer-extra-tag').classList.add('show');
-  updateTimerUI();
-  timerInterval = setInterval(tickTimer, 1000);
-}
-function skipExtraTime() {
-  clearInterval(extraDecideInterval);
-  document.getElementById('modal-extra-time').classList.remove('show');
-  autoSkipQuestion();
-}
-function autoSkipQuestion() {
-  quizSubmitted[quizCurrentIdx] = true;
-  recordAnswer(false);
-  const q = quizQuestions[quizCurrentIdx];
-  if (currentFolderIdx >= 0) addToWrongDeck(currentPlatform, currentSubject, q.id);
-  saveProgress(currentPlatform, currentSubject, currentFolderIdx);
-  renderQuestion(quizCurrentIdx);
-  setTimeout(() => {
-    if (quizCurrentIdx < quizQuestions.length-1) renderQuestion(quizCurrentIdx+1);
-    else showCompleteModal();
-  }, 1500);
-}
+function stopTimer() { clearInterval(timerInterval); }
 
 // ==================== COMPLETE MODAL ====================
 function showCompleteModal() {
   stopTimer();
   let correct=0, wrong=0, skip=0;
   quizQuestions.forEach((q,i) => {
-    if (!quizSubmitted[i]) { skip++; return; }
     const ans = quizAnswers[i];
-    if (ans===undefined) skip++;
-    else if (q.options[ans]?.is_correct) correct++;
-    else wrong++;
+    if (ans===undefined) { skip++; return; }
+    const isCorrect = q.options[ans]?.is_correct;
+    if (isCorrect) correct++; else wrong++;
+    if (currentFolderIdx >= 0 && currentSubject && currentSubject !== WRONG_SUBJECT) {
+      if (!isCorrect) addToWrongDeck(currentPlatform, currentSubject, q.id);
+      else removeFromWrongDeck(currentPlatform, currentSubject, q.id);
+    }
+    if (!isCorrect) addToPlatformWrongDeck(currentPlatform, q.id);
+    else removeFromPlatformWrongDeck(currentPlatform, q.id);
+    if (quizIsWrongDeck) {
+      if (!isCorrect) addToGlobalWrongDeck(q.id);
+      else removeFromGlobalWrongDeck(q.id);
+    }
   });
+  recordAnswerBatch(correct, wrong);
+  saveProgress(currentPlatform, currentSubject, currentFolderIdx);
+  if (!quizReviewMode) logSetCompleted();
+
   const total = quizQuestions.length;
   const pct = Math.round(correct/total*100);
 
@@ -1761,6 +1953,10 @@ function goToReview() {
   document.getElementById('modal-complete').classList.remove('show');
   showReview();
 }
+function goToReviewNoExp() {
+  document.getElementById('modal-complete').classList.remove('show');
+  showReviewNoExp();
+}
 function closeCompleteModal() {
   document.getElementById('modal-complete').classList.remove('show');
   goSubject();
@@ -1770,18 +1966,17 @@ function closeCompleteModal() {
 function showReview() {
   showScreen('screen-review');
   const setName = currentFolderIdx>=0?`Set ${currentFolderIdx+1}`:'Wrong Deck';
-  document.getElementById('review-title').textContent = `${currentSubject} — ${setName}`;
+  const subjDisplay = currentSubject === WRONG_SUBJECT ? 'Wrong Questions' : currentSubject;
+  document.getElementById('review-title').textContent = `${subjDisplay} — ${setName}`;
   document.getElementById('review-set-name').textContent = setName;
 
   let correct=0,wrong=0,skip=0;
   const wrongItems=[], correctItems=[], skipItems=[];
 
   quizQuestions.forEach((q,i) => {
-    const submitted = quizSubmitted[i];
     const ans = quizAnswers[i];
-    if (!submitted) { skip++; skipItems.push({q,i,status:'skip'}); return; }
-    if (ans===undefined) { skip++; skipItems.push({q,i,status:'skip'}); }
-    else if (q.options[ans]?.is_correct) { correct++; correctItems.push({q,i,status:'correct'}); }
+    if (ans===undefined) { skip++; skipItems.push({q,i,status:'skip'}); return; }
+    if (q.options[ans]?.is_correct) { correct++; correctItems.push({q,i,status:'correct'}); }
     else { wrong++; wrongItems.push({q,i,status:'wrong'}); }
   });
 
@@ -1845,12 +2040,10 @@ function reviewSelected() {
   if (!sel.length) { toast('Select some questions first!'); return; }
   const selectedQs = sel.map(i => quizQuestions[i]);
   const savedAnswers = {...quizAnswers};
-  const savedSubmitted = {...quizSubmitted};
   startQuizWithQuestions(currentSubject, currentFolderIdx, selectedQs, true);
   quizAnswers = {};
-  sel.forEach((oldIdx,newIdx) => { 
+  sel.forEach((oldIdx,newIdx) => {
     if (savedAnswers[oldIdx]!==undefined) quizAnswers[newIdx]=savedAnswers[oldIdx];
-    quizSubmitted[newIdx] = !!savedSubmitted[oldIdx];
   });
   renderQuestion(0);
 }
@@ -1867,8 +2060,94 @@ function solveWrongAgain() {
 }
 
 function jumpToReviewQ(idx) {
+  quizReviewMode = true;
   showScreen('screen-quiz');
   renderQuestion(idx);
+}
+
+// ==================== DAILY STATS / MISTAKE LOG ====================
+function todayKey() {
+  const d = new Date();
+  return `${d.getFullYear()}-${(d.getMonth()+1).toString().padStart(2,'0')}-${d.getDate().toString().padStart(2,'0')}`;
+}
+function getDailyStats(dateKey) {
+  return LS.get('daily_stats_' + (dateKey||todayKey()), {sets:0, silly:0, concept:0, fact:0, untagged:0, total:0});
+}
+function saveDailyStats(stats, dateKey) {
+  LS.set('daily_stats_' + (dateKey||todayKey()), stats);
+}
+function logSetCompleted() {
+  const s = getDailyStats();
+  s.sets = (s.sets||0) + 1;
+  saveDailyStats(s);
+}
+function logMistakeTag(tag) {
+  // tag: 'silly' | 'concept' | 'fact'
+  const s = getDailyStats();
+  s[tag] = (s[tag]||0) + 1;
+  s.total = (s.total||0) + 1;
+  saveDailyStats(s);
+}
+
+// ==================== REVIEW WITHOUT EXPLANATION ====================
+function showReviewNoExp() {
+  showScreen('screen-review-noexp');
+  const setName = currentFolderIdx>=0?`Set ${currentFolderIdx+1}`:'Wrong Deck';
+  document.getElementById('rne-title').textContent = `${currentSubject} — ${setName}`;
+
+  const wrongIdx = [];
+  quizQuestions.forEach((q,i) => {
+    const ans = quizAnswers[i];
+    if (ans!==undefined && !q.options[ans]?.is_correct) wrongIdx.push(i);
+  });
+
+  const list = document.getElementById('rne-list');
+  list.innerHTML = '';
+  if (!wrongIdx.length) {
+    list.innerHTML = '<div style="color:var(--t2);padding:20px;text-align:center">No wrong answers in this set 🎉</div>';
+    return;
+  }
+
+  wrongIdx.forEach(i => {
+    const q = quizQuestions[i];
+    const ans = quizAnswers[i];
+    const card = document.createElement('div');
+    card.className = 'q-card';
+    card.style.marginBottom = '16px';
+
+    const optsHtml = q.options.map((opt,oi) => {
+      let style = 'option-btn disabled';
+      if (opt.is_correct) style += ' correct';
+      else if (oi===ans) style += ' wrong';
+      return `<button class="${style}"><span class="opt-letter">${opt.id}</span><span class="opt-text">${opt.text}</span></button>`;
+    }).join('');
+
+    card.innerHTML = `
+      <div class="q-text">Q${i+1}. ${q.text}</div>
+      <div class="options-list">${optsHtml}</div>
+      <div style="margin-top:10px;font-size:0.82rem;color:var(--t2)">Why did this go wrong?</div>
+      <div class="mistake-tag-row" data-idx="${i}" data-qid="${q.id}" style="display:flex;gap:8px;margin-top:8px;flex-wrap:wrap">
+        <button class="ss-btn" onclick="tagMistake(this,'silly')">😅 Silly Mistake</button>
+        <button class="ss-btn" onclick="tagMistake(this,'concept')">🧠 Concept Not Known</button>
+        <button class="ss-btn" onclick="tagMistake(this,'fact')">📖 Fact Unknown</button>
+      </div>`;
+    list.appendChild(card);
+  });
+}
+
+function tagMistake(btn, tag) {
+  const row = btn.parentElement;
+  if (row.dataset.tagged === '1') { toast('Already tagged'); return; }
+  row.dataset.tagged = '1';
+  Array.from(row.children).forEach(b => b.disabled = true);
+  btn.style.background = 'var(--accent)';
+  btn.style.color = 'white';
+  logMistakeTag(tag);
+  toast('Saved ✓');
+}
+
+function finishReviewNoExp() {
+  goSubject();
 }
 
 // ==================== SCREENSHOT ====================
@@ -1943,6 +2222,123 @@ function addPlatform() {
   reader.readAsText(pendingPlatformFile);
 }
 
+// ==================== ADD QUESTIONS TO EXISTING SUBJECT ====================
+let pendingAddQuestionsFile = null;
+let pendingAddQuestionsParsed = null;
+
+function showAddQuestionsModal() {
+  document.getElementById('aq-subject-name').textContent = currentSubject;
+  document.getElementById('aq-preview').style.display = 'none';
+  document.getElementById('aq-confirm-btn').disabled = true;
+  document.getElementById('aq-drop-content').innerHTML =
+    '<div style="font-size:2rem;margin-bottom:8px">📂</div>' +
+    '<div style="font-weight:600;color:var(--t1)">Click to select HTML/JSON file</div>' +
+    '<div style="font-size:0.78rem;color:var(--t2);margin-top:4px">App will auto-detect questions and merge them</div>';
+  pendingAddQuestionsFile = null;
+  pendingAddQuestionsParsed = null;
+  document.getElementById('modal-add-questions').classList.add('show');
+}
+function closeAddQuestionsModal() {
+  document.getElementById('modal-add-questions').classList.remove('show');
+  pendingAddQuestionsFile = null;
+  pendingAddQuestionsParsed = null;
+}
+
+function normalizeQText(t) {
+  if (!t) return '';
+  return t.toLowerCase().replace(/<[^>]*>/g,' ').replace(/[^a-z0-9 ]/g,'').replace(/\s+/g,' ').trim().slice(0,100);
+}
+
+function parseQuestionsFromFileContent(content) {
+  let questions;
+  try {
+    questions = JSON.parse(content);
+  } catch {
+    const match = content.match(/const allQuestions\s*=\s*(\[[\s\S]*?\]);\s*\n/);
+    if (!match) throw new Error('Could not find questions data in file');
+    questions = JSON.parse(match[1].replace(/,(\s*[}\]])/g,'$1'));
+  }
+  if (!Array.isArray(questions)) throw new Error('File does not contain a questions array');
+  return questions;
+}
+
+function handleAddQuestionsFile(input) {
+  const file = input.files[0];
+  if (!file) return;
+  pendingAddQuestionsFile = file;
+
+  const reader = new FileReader();
+  reader.onload = (e) => {
+    try {
+      const parsed = parseQuestionsFromFileContent(e.target.result);
+
+      // Build set of existing question texts in this subject (across platform) for dedup
+      const existingQs = getPlatformQuestions(currentPlatform).filter(q => q.category === currentSubject);
+      const existingNorm = new Set(existingQs.map(q => normalizeQText(q.text)));
+
+      // Also check against entire platform (avoid cross-subject dupes too)
+      const allExistingNorm = new Set(getPlatformQuestions(currentPlatform).map(q => normalizeQText(q.text)));
+
+      const newOnes = [];
+      let dupeCount = 0;
+      parsed.forEach(q => {
+        const norm = normalizeQText(q.text);
+        if (!norm) return;
+        if (allExistingNorm.has(norm)) { dupeCount++; return; }
+        allExistingNorm.add(norm); // prevent dupes within the uploaded file itself
+        newOnes.push(q);
+      });
+
+      pendingAddQuestionsParsed = newOnes;
+
+      document.getElementById('aq-drop-content').innerHTML = '✅ ' + file.name;
+      const preview = document.getElementById('aq-preview');
+      preview.style.display = 'block';
+      preview.innerHTML = `
+        <div style="color:var(--t1);font-weight:600;margin-bottom:4px">${parsed.length} questions found in file</div>
+        <div style="color:var(--correct)">+ ${newOnes.length} new questions will be added</div>
+        ${dupeCount>0 ? `<div style="color:var(--t3)">− ${dupeCount} duplicates skipped (already in qbank)</div>` : ''}
+        ${newOnes.length > 0 ? `<div style="margin-top:6px;color:var(--t2)">Will create ${Math.ceil(newOnes.length/25)} new Set(s) in <b style="color:var(--accent-light)">${currentSubject}</b></div>` : ''}
+      `;
+      document.getElementById('aq-confirm-btn').disabled = (newOnes.length === 0);
+      if (newOnes.length === 0) toast('No new questions — all were duplicates!');
+    } catch(err) {
+      toast('❌ ' + err.message);
+      document.getElementById('aq-confirm-btn').disabled = true;
+    }
+  };
+  reader.readAsText(file);
+}
+
+function confirmAddQuestions() {
+  if (!pendingAddQuestionsParsed || !pendingAddQuestionsParsed.length) return;
+
+  // Force every incoming question into the currently open subject,
+  // and give each a unique id so wrong-deck / progress tracking works.
+  const stamped = pendingAddQuestionsParsed.map((q, i) => ({
+    id: q.id && !usedIdExists(q.id) ? q.id : ('added_' + Date.now() + '_' + i),
+    category: currentSubject,
+    subcategory: q.subcategory || 'user-added',
+    tags: q.tags || ['Added'],
+    text: q.text,
+    options: q.options,
+    explanation: q.explanation || '',
+    images: q.images || []
+  }));
+
+  const extra = getExtraQuestions(currentPlatform);
+  const merged = extra.concat(stamped);
+  saveExtraQuestions(currentPlatform, merged);
+
+  closeAddQuestionsModal();
+  toast(`✅ Added ${stamped.length} questions to ${currentSubject}!`);
+  openSubject(currentSubject); // refresh subject screen with new Sets
+}
+
+function usedIdExists(id) {
+  return getPlatformQuestions(currentPlatform).some(q => q.id === id);
+}
+
 // ==================== NAVIGATION ====================
 function showScreen(id) {
   document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
@@ -1968,12 +2364,12 @@ function exitQuiz() {
 document.addEventListener('keydown', (e) => {
   if (!document.getElementById('screen-quiz').classList.contains('active')) return;
   const k = e.key.toLowerCase();
-  if (['a','b','c','d'].includes(k) && !quizSubmitted[quizCurrentIdx] && !quizReviewMode) {
+  if (['a','b','c','d'].includes(k) && !quizReviewMode) {
     const qi = k.charCodeAt(0)-97;
     if (qi < quizQuestions[quizCurrentIdx].options.length) selectOption(qi);
   }
-  if (e.key==='Enter' && !quizSubmitted[quizCurrentIdx] && !quizReviewMode) { e.preventDefault(); quizSubmit(); }
-  if (e.key==='ArrowRight') { e.preventDefault(); quizNext(); }
+  if (e.key==='Enter' && !quizReviewMode) { e.preventDefault(); saveAndNext(); }
+  if (e.key==='ArrowRight') { e.preventDefault(); quizReviewMode ? quizNext() : saveAndNext(); }
   if (e.key==='ArrowLeft') { e.preventDefault(); quizPrev(); }
 });
 
