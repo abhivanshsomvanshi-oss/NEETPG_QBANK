@@ -18,6 +18,38 @@ if ('serviceWorker' in navigator) {
 }
 </script>
 
+<!-- ===== FIREBASE (license verification + admin login) ===== -->
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+<script>
+  // ====== PASTE YOUR OWN FIREBASE CONFIG BELOW (see setup guide) ======
+  const firebaseConfig = {
+    apiKey: "AIzaSyAsYCks6MMeWOQwRAr7c4vKLuCSUGyDdnU",
+    authDomain: "qbanks-hub.firebaseapp.com",
+    projectId: "qbanks-hub",
+    storageBucket: "qbanks-hub.firebasestorage.app",
+    messagingSenderId: "462367133758",
+    appId: "1:462367133758:web:11700997c094935c31016f"
+  };
+  // Your own admin email (the ONLY account that unlocks "Add Platform")
+  const ADMIN_EMAIL = "abhivanshsomvanshi@gmail.com";
+  // ======================================================================
+  let firebaseReady = false;
+  try {
+    if (firebaseConfig.apiKey !== "YOUR_API_KEY" && firebaseConfig.apiKey) {
+      firebase.initializeApp(firebaseConfig);
+      // Some mobile networks/carriers silently block Firestore's default
+      // streaming connection, causing requests to hang forever instead of
+      // erroring. Long-polling works around that.
+      firebase.firestore().settings({ experimentalForceLongPolling: true, merge: true });
+      firebaseReady = true;
+    }
+  } catch (e) {
+    console.log('Firebase init failed:', e.message);
+  }
+</script>
+
 <title>NeetPG QBank</title>
 <style>
 @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;600&display=swap');
@@ -399,6 +431,7 @@ body {
 }
 .q-image { text-align: center; margin-bottom: 18px; }
 .q-image img { max-width: 100%; max-height: 260px; border-radius: 12px; border: 1px solid var(--border); }
+.q-image-warn { font-size: 0.75rem; color: var(--warn); background: rgba(245,158,11,0.12); border: 1px solid var(--warn); border-radius: 8px; padding: 6px 10px; margin-bottom: 8px; display: inline-block; }
 
 /* Options */
 .options-list { display: flex; flex-direction: column; gap: 9px; }
@@ -666,13 +699,40 @@ body {
 <body>
 <div id="toast"></div>
 
+<!-- ===== ACCESS CODE GATE ===== -->
+<div id="license-gate" style="position:fixed;inset:0;z-index:99999;background:#0a0b10;display:none;align-items:center;justify-content:center;padding:24px;font-family:'Inter',sans-serif;">
+  <div style="width:100%;max-width:360px;background:#181b28;border-radius:16px;padding:28px 24px;box-shadow:0 10px 40px rgba(0,0,0,.5);">
+    <div style="text-align:center;font-size:22px;font-weight:700;color:#f1f5f9;margin-bottom:4px;">🔐 QBank Hub</div>
+    <div id="license-gate-msg" style="text-align:center;font-size:13px;color:#94a3b8;margin-bottom:20px;">Enter your access code to continue.</div>
+    <input id="license-code-input" type="text" placeholder="Enter access code" autocapitalize="characters" autocomplete="off" spellcheck="false" style="width:100%;box-sizing:border-box;padding:12px 14px;margin-bottom:10px;border-radius:10px;border:1px solid #2a2f45;background:#12141f;color:#f1f5f9;font-size:16px;text-align:center;letter-spacing:1.5px;text-transform:uppercase;">
+    <button id="license-submit-btn" onclick="submitLicenseCode()" style="width:100%;padding:12px;margin-bottom:10px;border:none;border-radius:10px;background:#6366f1;color:#fff;font-weight:600;font-size:15px;cursor:pointer;">Unlock</button>
+    <div id="license-gate-error" style="color:#f87171;font-size:13px;text-align:center;display:none;margin-bottom:6px;"></div>
+    <div style="text-align:center;font-size:12px;color:#4b5568;">Don't have a code? Contact whoever shared this app with you.</div>
+  </div>
+</div>
+
+<!-- ===== ACCESS CODE GATE ===== -->
+<div id="access-gate" style="position:fixed;inset:0;z-index:99999;background:#0a0b10;display:flex;align-items:center;justify-content:center;padding:24px;font-family:'Inter',sans-serif;">
+  <div style="width:100%;max-width:340px;background:#181b28;border-radius:16px;padding:28px 24px;box-shadow:0 10px 40px rgba(0,0,0,.5);">
+    <div style="text-align:center;font-size:40px;margin-bottom:8px;">🔐</div>
+    <div style="text-align:center;font-size:20px;font-weight:700;color:#f1f5f9;margin-bottom:4px;">Access Code Required</div>
+    <div style="text-align:center;font-size:13px;color:#94a3b8;margin-bottom:20px;">Enter the code you were given to unlock this app</div>
+    <input id="access-code-input" type="text" placeholder="Enter code" autocomplete="off" autocapitalize="characters"
+      style="width:100%;box-sizing:border-box;padding:12px 14px;margin-bottom:12px;border-radius:10px;border:1px solid #2a2f45;background:#12141f;color:#f1f5f9;font-size:16px;text-align:center;letter-spacing:1px;text-transform:uppercase;">
+    <button onclick="tryUnlockAccessCode()" style="width:100%;padding:12px;border:none;border-radius:10px;background:#6366f1;color:#fff;font-weight:600;font-size:15px;cursor:pointer;">Unlock</button>
+    <div id="access-code-error" style="color:#f87171;font-size:13px;text-align:center;margin-top:10px;display:none;">❌ Invalid code — check and try again</div>
+  </div>
+</div>
+
 <!-- ===== PLATFORMS HOME SCREEN ===== -->
 <div class="screen active" id="screen-platforms">
   <div class="topbar">
-    <span class="topbar-logo">📚 QBank Hub</span>
+    <span class="topbar-logo" onclick="handleLogoTap()">📚 QBank Hub</span>
     <span class="topbar-title"></span>
     <div class="topbar-back" onclick="showStats()" title="My Stats" style="margin-left:auto">📊</div>
-    <div class="topbar-back" onclick="showUploadPlatform()" title="Add Platform">＋</div>
+    <div class="topbar-back" id="add-platform-topbtn" onclick="showUploadPlatform()" title="Add Platform" style="display:none">＋</div>
+    <div class="topbar-back" id="sync-status-btn" onclick="showBackupMenu()" title="Backup / Restore">💾</div>
+    <input type="file" id="import-file-input" accept="application/json" style="display:none" onchange="importAllData(this)">
   </div>
   <div class="page-wrap">
     <div class="home-hero">
@@ -698,7 +758,7 @@ body {
 
     <div class="section-header">
       <span class="section-title">Platforms</span>
-      <span class="section-action" onclick="showUploadPlatform()">＋ Add Platform</span>
+      <span class="section-action" id="add-platform-hubbtn" onclick="showUploadPlatform()" style="display:none">＋ Add Platform</span>
     </div>
     <div class="platform-list" id="platform-list"></div>
   </div>
@@ -754,7 +814,7 @@ body {
       </div>
     </div>
     <div class="subj-actions">
-      <div class="subj-action-btn" onclick="showAddQuestionsModal()" style="border-color:var(--accent);color:var(--accent-light)">＋ Add Questions</div>
+      <div class="subj-action-btn" id="add-questions-btn" onclick="showAddQuestionsModal()" style="border-color:var(--accent);color:var(--accent-light);display:none">＋ Add Questions</div>
       <div class="subj-action-btn" onclick="resetSubject()">🔄 Reset Subject</div>
       <div class="subj-action-btn danger" onclick="clearSubjectWrong()">🗑 Clear Wrong Deck</div>
     </div>
@@ -927,7 +987,7 @@ body {
     <p style="color:var(--t2);font-size:0.85rem;margin-bottom:16px">Upload a merged_questions.json file exported from any platform to add it as a separate tab.</p>
     <input type="text" class="platform-name-input" id="platform-name-input" placeholder="Platform name (e.g. Marrow, Prepladder...)">
     <div class="upload-drop-zone" id="upload-drop-zone" onclick="document.getElementById('platform-file-input').click()">
-      <input type="file" id="platform-file-input" accept=".json,.html" onchange="handlePlatformFile(this)">
+      <input type="file" id="platform-file-input" accept=".json,.html,.ndjson,.txt" onchange="handlePlatformFile(this)">
       <div style="font-size:2rem;margin-bottom:8px">📂</div>
       <div style="font-weight:600;color:var(--t1)">Click to select file</div>
       <div style="font-size:0.78rem;color:var(--t2);margin-top:4px">Accepts merged_questions.json or quiz HTML file</div>
@@ -945,7 +1005,7 @@ body {
     <h2 style="font-size:1.2rem;margin-bottom:6px">＋ Add Questions to <span id="aq-subject-name" style="color:var(--accent-light)"></span></h2>
     <p style="color:var(--t2);font-size:0.85rem;margin-bottom:16px">Upload an HTML quiz file from any source. Questions will be parsed, checked for duplicates, and appended as new Sets in this subject.</p>
     <div class="upload-drop-zone" id="aq-drop-zone" onclick="document.getElementById('aq-file-input').click()">
-      <input type="file" id="aq-file-input" accept=".json,.html" onchange="handleAddQuestionsFile(this)">
+      <input type="file" id="aq-file-input" accept=".json,.html,.ndjson,.txt" onchange="handleAddQuestionsFile(this)">
       <div id="aq-drop-content">
         <div style="font-size:2rem;margin-bottom:8px">📂</div>
         <div style="font-weight:600;color:var(--t1)">Click to select HTML/JSON file</div>
@@ -969,6 +1029,384 @@ const LS = {
   del: (k) => { try { localStorage.removeItem(k); } catch{} }
 };
 
+// ==================== BIG DATA STORE (IndexedDB) ====================
+// Uploaded platforms (e.g. Prepladder) can be tens of MB — far past the
+// ~5-10MB localStorage quota. We keep those in IndexedDB instead, with an
+// in-memory cache (_platformDataCache) so the rest of the app can keep
+// reading platform questions synchronously via getPlatformQuestions().
+// ==================== ACCESS CODE (server-verified via Firestore) ====================
+// Every code is a document in Firestore (licenseCodes/{code}). The app only
+// ever GETs one exact doc by ID — it can never list/browse all codes. Expiry
+// and revoked-status live server-side, so editing localStorage does nothing:
+// on every load (when online) the app re-asks Firestore for the truth. Each
+// code is locked to the first device that redeems it (deviceId field) so a
+// code can't be shared/reused on a second phone.
+let isAdmin = false; // true only after the admin signs in (see unlockAdminMode)
+
+function getDeviceId() {
+  let id = localStorage.getItem('device_id');
+  if (!id) {
+    id = (crypto.randomUUID ? crypto.randomUUID() : 'dev-' + Math.random().toString(36).slice(2) + Date.now());
+    localStorage.setItem('device_id', id);
+  }
+  return id;
+}
+
+async function verifyLicenseOnline(code) {
+  if (!firebaseReady) return { valid: false, reason: 'config' };
+  const clean = (code || '').trim().toUpperCase().replace(/\s+/g, '');
+  if (!clean) return { valid: false, reason: 'format' };
+  const db = firebase.firestore();
+  const ref = db.collection('licenseCodes').doc(clean);
+  let snap;
+  try { snap = await ref.get(); }
+  catch (e) { return { valid: false, reason: 'network' }; }
+  if (!snap.exists) return { valid: false, reason: 'invalid' };
+  const data = snap.data();
+  if (data.revoked) return { valid: false, reason: 'revoked' };
+  const expiresAt = data.expiresAt && data.expiresAt.toMillis ? data.expiresAt.toMillis() : data.expiresAt;
+  if (Date.now() > expiresAt) return { valid: false, reason: 'expired', expiresAt };
+
+  const myDevice = getDeviceId();
+  if (!data.deviceId) {
+    try { await ref.update({ deviceId: myDevice, firstUsedAt: firebase.firestore.FieldValue.serverTimestamp() }); }
+    catch (e) { return { valid: false, reason: 'network' }; }
+  } else if (data.deviceId !== myDevice) {
+    return { valid: false, reason: 'device-mismatch' };
+  }
+  return { valid: true, expiresAt, planLabel: data.planLabel || '', code: clean };
+}
+
+const OFFLINE_GRACE_MS = 3 * 24 * 60 * 60 * 1000; // allow up to 3 days offline between re-checks
+
+async function checkLicenseAndBoot() {
+  const savedCode = localStorage.getItem('license_code');
+  if (!savedCode) { showLicenseGate('none'); return; }
+
+  if (navigator.onLine) {
+    const result = await verifyLicenseOnline(savedCode);
+    if (result.valid) {
+      localStorage.setItem('license_cache', JSON.stringify({ expiresAt: result.expiresAt, lastVerified: Date.now() }));
+      document.getElementById('license-gate').style.display = 'none';
+      bootAppUI();
+    } else if (result.reason === 'network' || result.reason === 'config') {
+      // Couldn't reach Firestore even though we appear online — fall back to cached grace
+      offlineFallback(savedCode);
+    } else {
+      localStorage.removeItem('license_cache');
+      showLicenseGate(result.reason, result.expiresAt);
+    }
+  } else {
+    offlineFallback(savedCode);
+  }
+}
+
+function offlineFallback(savedCode) {
+  const cache = JSON.parse(localStorage.getItem('license_cache') || 'null');
+  if (savedCode && cache && Date.now() < cache.expiresAt && (Date.now() - cache.lastVerified) < OFFLINE_GRACE_MS) {
+    document.getElementById('license-gate').style.display = 'none';
+    bootAppUI();
+  } else {
+    showLicenseGate('offline');
+  }
+}
+
+function showLicenseGate(reason, expiresAt) {
+  const gate = document.getElementById('license-gate');
+  const msg = document.getElementById('license-gate-msg');
+  const reasons = {
+    none: 'Enter your access code to continue.',
+    invalid: 'Invalid code — please check and try again.',
+    revoked: 'This code has been deactivated. Contact whoever shared this app with you.',
+    'device-mismatch': 'This code is already active on another device.',
+    expired: `Your access expired on ${expiresAt ? new Date(expiresAt).toLocaleDateString() : ''}. Enter a new code to continue.`,
+    offline: 'Connect to the internet to verify your access, then try again.',
+    format: 'Invalid code format.',
+  };
+  msg.textContent = reasons[reason] || reasons.none;
+  gate.style.display = 'flex';
+  const input = document.getElementById('license-code-input');
+  input.value = '';
+  setTimeout(() => input.focus(), 100);
+}
+
+async function submitLicenseCode() {
+  const input = document.getElementById('license-code-input');
+  const btn = document.getElementById('license-submit-btn');
+  const err = document.getElementById('license-gate-error');
+  err.style.display = 'none';
+  btn.disabled = true; btn.textContent = 'Checking…';
+  const result = await verifyLicenseOnline(input.value);
+  btn.disabled = false; btn.textContent = 'Unlock';
+
+  if (!result.valid) {
+    const messages = {
+      invalid: 'Invalid code — please check and try again.',
+      revoked: 'This code has been deactivated.',
+      expired: 'This code has expired.',
+      'device-mismatch': 'This code is already active on another device.',
+      network: 'Could not reach the server. Check your internet and try again.',
+      config: 'App is not set up correctly (Firebase config missing). Contact the developer.',
+      format: 'Please enter a valid code.',
+    };
+    err.textContent = messages[result.reason] || 'Something went wrong — please try again.';
+    err.style.display = 'block';
+    return;
+  }
+  localStorage.setItem('license_code', result.code);
+  localStorage.setItem('license_cache', JSON.stringify({ expiresAt: result.expiresAt, lastVerified: Date.now() }));
+  document.getElementById('license-gate').style.display = 'none';
+  toast(`✅ Unlocked until ${new Date(result.expiresAt).toLocaleDateString()}`);
+  bootAppUI();
+}
+
+// ---- Admin mode: unlocks "Add Platform" / platform-delete. Hidden from
+// regular buyers — triggered by tapping the app logo 5x, then signing in
+// with the admin's own Firebase account (set up once, see setup guide). ----
+let logoTapCount = 0, logoTapTimer = null;
+function handleLogoTap() {
+  logoTapCount++;
+  clearTimeout(logoTapTimer);
+  logoTapTimer = setTimeout(() => { logoTapCount = 0; }, 1500);
+  if (logoTapCount >= 5) {
+    logoTapCount = 0;
+    if (isAdmin) { toast('Already in admin mode'); return; }
+    promptAdminLogin();
+  }
+}
+function promptAdminLogin() {
+  const email = prompt('Admin email:');
+  if (!email) return;
+  const password = prompt('Admin password:');
+  if (!password) return;
+  if (!firebaseReady) { toast('❌ Firebase not configured'); return; }
+  firebase.auth().signInWithEmailAndPassword(email.trim(), password)
+    .then(cred => {
+      if (cred.user.email.toLowerCase() !== ADMIN_EMAIL.toLowerCase()) {
+        firebase.auth().signOut();
+        toast('❌ Not an admin account');
+        return;
+      }
+      isAdmin = true;
+      applyAdminUI();
+      toast('🔓 Admin mode unlocked');
+    })
+    .catch(e => toast('❌ Login failed: ' + e.message));
+}
+function applyAdminUI() {
+  document.getElementById('add-platform-topbtn').style.display = isAdmin ? '' : 'none';
+  document.getElementById('add-platform-hubbtn').style.display = isAdmin ? '' : 'none';
+  const aqBtn = document.getElementById('add-questions-btn');
+  if (aqBtn) aqBtn.style.display = isAdmin ? '' : 'none';
+}
+// Restore admin session automatically if this device previously signed in
+if (firebaseReady) {
+  firebase.auth().onAuthStateChanged(user => {
+    isAdmin = !!(user && user.email && user.email.toLowerCase() === ADMIN_EMAIL.toLowerCase());
+    applyAdminUI();
+  });
+}
+
+const IDB = {
+  _dbPromise: null,
+  db() {
+    if (this._dbPromise) return this._dbPromise;
+    this._dbPromise = new Promise((resolve, reject) => {
+      const req = indexedDB.open('qbank_bigstore', 1);
+      req.onupgradeneeded = () => { req.result.createObjectStore('kv'); };
+      req.onsuccess = () => resolve(req.result);
+      req.onerror = () => reject(req.error);
+    });
+    return this._dbPromise;
+  },
+  async get(key) {
+    try {
+      const db = await this.db();
+      return await new Promise((resolve, reject) => {
+        const tx = db.transaction('kv', 'readonly');
+        const req = tx.objectStore('kv').get(key);
+        req.onsuccess = () => resolve(req.result === undefined ? null : req.result);
+        req.onerror = () => reject(req.error);
+      });
+    } catch { return null; }
+  },
+  async set(key, value) {
+    try {
+      const db = await this.db();
+      return await new Promise((resolve, reject) => {
+        const tx = db.transaction('kv', 'readwrite');
+        tx.objectStore('kv').put(value, key);
+        tx.oncomplete = () => resolve(true);
+        tx.onerror = () => reject(tx.error);
+      });
+    } catch (e) { console.log('IDB set error:', e.message); return false; }
+  },
+  async del(key) {
+    try {
+      const db = await this.db();
+      return await new Promise((resolve, reject) => {
+        const tx = db.transaction('kv', 'readwrite');
+        tx.objectStore('kv').delete(key);
+        tx.oncomplete = () => resolve(true);
+        tx.onerror = () => reject(tx.error);
+      });
+    } catch { return false; }
+  }
+};
+
+// platformId -> {name, questions}. Populated by hydratePlatformCache() on boot
+// and kept in sync whenever a platform is added/edited/deleted.
+window._platformDataCache = {};
+// platformId -> [] extra questions added via "Add Questions to Subject"
+window._extraQuestionsCache = {};
+
+async function hydratePlatformCache() {
+  // Auto-register the built-in Prepladder platform (baked into this HTML file)
+  // the first time the app runs, so no manual upload step is needed.
+  if (typeof prepladderQuestions !== 'undefined') {
+    const platforms0 = LS.get('platforms', []);
+    if (!platforms0.some(p => p.id === 'prepladder_builtin')) {
+      platforms0.push({id: 'prepladder_builtin', name: 'Prepladder'});
+      LS.set('platforms', platforms0);
+    }
+    if (!(await IDB.get('platform_prepladder_builtin'))) {
+      await IDB.set('platform_prepladder_builtin', {name: 'Prepladder', questions: prepladderQuestions});
+    }
+  }
+
+  const platforms = LS.get('platforms', []);
+  for (const p of platforms) {
+    let pd = await IDB.get('platform_' + p.id);
+    if (!pd) {
+      // One-time migration: older versions of this app stored platform data
+      // directly in localStorage. If we find it there, move it to IndexedDB.
+      const legacy = LS.get('platform_' + p.id, null);
+      if (legacy && legacy.questions) {
+        pd = legacy;
+        await IDB.set('platform_' + p.id, pd);
+        LS.del('platform_' + p.id);
+      }
+    }
+    window._platformDataCache[p.id] = pd || {name: p.name, questions: []};
+
+    let extra = await IDB.get('extra_questions_' + p.id);
+    if (extra === null) {
+      const legacyExtra = LS.get('extra_questions_' + p.id, null);
+      if (legacyExtra) {
+        extra = legacyExtra;
+        await IDB.set('extra_questions_' + p.id, extra);
+        LS.del('extra_questions_' + p.id);
+      }
+    }
+    window._extraQuestionsCache[p.id] = extra || [];
+  }
+  // 'main' platform's extra questions also move to IDB for consistency
+  let mainExtra = await IDB.get('extra_questions_main');
+  if (mainExtra === null) {
+    const legacyMainExtra = LS.get('extra_questions_main', null);
+    if (legacyMainExtra) {
+      mainExtra = legacyMainExtra;
+      await IDB.set('extra_questions_main', mainExtra);
+      LS.del('extra_questions_main');
+    }
+  }
+  window._extraQuestionsCache.main = mainExtra || [];
+}
+
+// ==================== BACKUP / RESTORE (Import & Export) ====================
+// No cloud sync — instead, you can export everything (platforms, progress,
+// settings, and all platform question data) to a single .json file, and
+// import it back later or on another device.
+
+async function exportAllData() {
+  toast('⏳ Preparing backup…');
+  try {
+    const dump = { _type: 'qbank_backup', _version: 1, exportedAt: new Date().toISOString(), localStorage: {}, idb: {} };
+    for (let i = 0; i < localStorage.length; i++) {
+      const key = localStorage.key(i);
+      try { dump.localStorage[key] = JSON.parse(localStorage.getItem(key)); } catch { dump.localStorage[key] = localStorage.getItem(key); }
+    }
+    const platforms = LS.get('platforms', []);
+    for (const p of platforms) {
+      const pd = await IDB.get('platform_' + p.id);
+      if (pd) dump.idb['platform_' + p.id] = pd;
+      const extra = await IDB.get('extra_questions_' + p.id);
+      if (extra) dump.idb['extra_questions_' + p.id] = extra;
+    }
+    const mainExtra = await IDB.get('extra_questions_main');
+    if (mainExtra) dump.idb['extra_questions_main'] = mainExtra;
+
+    const blob = new Blob([JSON.stringify(dump)], {type: 'application/json'});
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    const stamp = new Date().toISOString().slice(0,10);
+    a.href = url;
+    a.download = `qbank-backup-${stamp}.json`;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    URL.revokeObjectURL(url);
+    toast('✅ Backup downloaded');
+  } catch (e) {
+    toast('❌ Backup failed: ' + e.message);
+  }
+}
+
+function triggerImportPicker() {
+  document.getElementById('import-file-input').click();
+}
+
+async function importAllData(input) {
+  const file = input.files[0];
+  if (!file) return;
+  if (!confirm('Importing will overwrite your current platforms, progress and settings with the contents of this backup file. Continue?')) {
+    input.value = '';
+    return;
+  }
+  const reader = new FileReader();
+  reader.onload = async (e) => {
+    try {
+      const dump = JSON.parse(e.target.result);
+      if (dump._type !== 'qbank_backup') throw new Error('Not a valid backup file');
+      toast('⏳ Restoring backup…');
+      localStorage.clear();
+      Object.keys(dump.localStorage || {}).forEach(k => {
+        const v = dump.localStorage[k];
+        localStorage.setItem(k, typeof v === 'string' ? v : JSON.stringify(v));
+      });
+      for (const key of Object.keys(dump.idb || {})) {
+        await IDB.set(key, dump.idb[key]);
+      }
+      toast('✅ Restore complete — reloading…');
+      setTimeout(() => location.reload(), 800);
+    } catch (err) {
+      toast('❌ Restore failed: ' + err.message);
+    } finally {
+      input.value = '';
+    }
+  };
+  reader.readAsText(file);
+}
+
+function showBackupMenu() {
+  const choice = confirm('Backup & Restore\n\nOK = Export a backup file\nCancel = Import a backup file');
+  if (choice) {
+    exportAllData();
+  } else {
+    triggerImportPicker();
+  }
+}
+
+async function bootAppUI() {
+  if (typeof allQuestions !== 'undefined') {
+    await hydratePlatformCache();
+    initPlatformsHub();
+    initSwipe();
+  } else {
+    document.body.innerHTML = '<div style="color:red;padding:20px">Error: Questions not loaded</div>';
+  }
+}
+
 // App state
 let currentPlatform = 'main'; // 'main' or platform id
 let currentSubject = null;
@@ -980,6 +1418,8 @@ let quizMarkedWrong = {}; // idx -> true (marked for review)
 let quizVisited = {};   // idx -> true (question opened at least once)
 let quizCurrentIdx = 0;
 let quizReviewMode = false;
+let quizLocked = false; // true = submitted exam section, read-only (progress still shown, but not editable)
+function isReadOnly() { return quizReviewMode || quizLocked; }
 let quizIsWrongDeck = false;
 let quizIsLastSet = false; // leftover/last partial set -> per-question 1 min timer
 let timerSec = 60;
@@ -1001,12 +1441,14 @@ const SUBJECT_ICONS = {
 
 // ==================== DATA ACCESS ====================
 function getExtraQuestions(platform) {
-  // User-added questions via "Add Questions to Subject" — stored separately so we
-  // never have to mutate the baked-in allQuestions array.
-  return LS.get('extra_questions_' + platform, []);
+  // User-added questions via "Add Questions to Subject" — stored in IndexedDB
+  // (via _extraQuestionsCache) so we never have to mutate allQuestions and
+  // never hit the localStorage size cap.
+  return window._extraQuestionsCache[platform] || [];
 }
 function saveExtraQuestions(platform, list) {
-  LS.set('extra_questions_' + platform, list);
+  window._extraQuestionsCache[platform] = list;
+  IDB.set('extra_questions_' + platform, list); // fire-and-forget persist
 }
 
 function getPlatformQuestions(platform) {
@@ -1014,25 +1456,96 @@ function getPlatformQuestions(platform) {
     const extra = getExtraQuestions('main');
     return extra.length ? allQuestions.concat(extra) : allQuestions;
   }
-  const pd = LS.get('platform_' + platform, {questions:[]});
+  const pd = window._platformDataCache[platform] || {questions:[]};
   const base = pd.questions || [];
   const extra = getExtraQuestions(platform);
   return extra.length ? base.concat(extra) : base;
 }
 
 const SET_SIZE = 50;
-const SET_TIME_SEC = 45 * 60; // 45 min per full set
+const SET_TIME_SEC = 45 * 60; // default: 45 min per full set
 const LASTSET_PERQ_SEC = 60;  // 1 min per question, only for leftover/last partial set
+
+// Per-subject overrides for set size / time / chunking strategy. Falls back
+// to the 50-question / 45-min default, flat-chunked, for every subject not
+// listed here.
+//
+// examTotal + examLocked mimic a real sequential exam: each original paper
+// is treated as one exam of `examTotal` questions, split into fixed
+// `size`-question sections. Once a section is submitted (or its timer runs
+// out), it's locked — reopening it only lets you review, not re-attempt.
+const SET_CONFIG_OVERRIDES = {
+  'Previous Papers – NEET PG':      { size: 36, timeSec: 42 * 60, paperAware: true, examTotal: 180, examLocked: true },
+  'Previous Papers – FMGE':         { size: 36, timeSec: 42 * 60, paperAware: true, examTotal: 180, examLocked: true },
+  'Previous Papers – INICET/AIIMS': { size: 50, timeSec: 45 * 60, paperAware: true, examTotal: 200, examLocked: true },
+};
+function getSetConfig(subject) {
+  return SET_CONFIG_OVERRIDES[subject] || { size: SET_SIZE, timeSec: SET_TIME_SEC, paperAware: false, examLocked: false };
+}
+
+// Splits a subject's full question list into "sets"/exam-sections for
+// practice. Normally this just slices sequentially by the configured set
+// size. For "paper-aware" subjects (previous-year exam papers), each
+// original paper (grouped by its subcategory, e.g. "Paper 3") is chunked
+// independently — first into fixed-size exam banks (examTotal questions,
+// e.g. 180 or 200 — a paper longer than that becomes "Part 2", "Part 3"...),
+// then each bank into its exam sections. A set never mixes questions from
+// two different years/papers.
+// Each returned chunk (a plain question array) also carries a human label
+// on `chunk._label` — attaching it as an extra property doesn't affect
+// normal array use (.length, .slice, etc.) anywhere else in the app.
+function chunkQuestionsForSubject(qs, subject) {
+  const cfg = getSetConfig(subject);
+  const chunks = [];
+
+  if (!cfg.paperAware) {
+    for (let i = 0; i < qs.length; i += cfg.size) {
+      const chunk = qs.slice(i, i + cfg.size);
+      chunk._label = `Set ${chunks.length + 1}`;
+      chunks.push(chunk);
+    }
+    return chunks;
+  }
+
+  const groups = [];
+  const gi = {};
+  qs.forEach(q => {
+    const key = q.subcategory || '';
+    if (!(key in gi)) { gi[key] = groups.length; groups.push({label: key, questions: []}); }
+    groups[gi[key]].questions.push(q);
+  });
+
+  groups.forEach(g => {
+    if (cfg.examTotal) {
+      const numBanks = Math.max(1, Math.ceil(g.questions.length / cfg.examTotal));
+      for (let bi = 0; bi < numBanks; bi++) {
+        const bankQs = g.questions.slice(bi * cfg.examTotal, (bi + 1) * cfg.examTotal);
+        if (bankQs.length === 0) continue;
+        const bankLabel = numBanks > 1 ? `${g.label} (Part ${bi + 1})` : g.label;
+        for (let si = 0; si * cfg.size < bankQs.length; si++) {
+          const chunk = bankQs.slice(si * cfg.size, (si + 1) * cfg.size);
+          chunk._label = `${bankLabel} – Section ${si + 1}`;
+          chunk._paperKey = bankLabel;
+          chunks.push(chunk);
+        }
+      }
+    } else {
+      for (let i = 0; i < g.questions.length; i += cfg.size) {
+        const chunk = g.questions.slice(i, i + cfg.size);
+        chunk._label = `${g.label} – Set ${Math.floor(i / cfg.size) + 1}`;
+        chunks.push(chunk);
+      }
+    }
+  });
+  return chunks;
+}
 
 function getSubfolders(platform, subject) {
   const qs = getPlatformQuestions(platform).filter(q => q.category === subject);
-  const folders = [];
-  for (let i = 0; i < qs.length; i += SET_SIZE) {
-    const chunk = qs.slice(i, i+SET_SIZE);
-    folders.push({ name: `Set ${folders.length+1}`, questions: chunk });
-  }
-  return folders;
+  return chunkQuestionsForSubject(qs, subject).map((chunk, i) => ({ name: chunk._label || `Set ${i+1}`, questions: chunk }));
 }
+
+
 
 function getSubjects(platform) {
   const qs = getPlatformQuestions(platform);
@@ -1177,7 +1690,7 @@ function renderPlatformList(platforms) {
     let totalAttempted = 0;
     Object.keys(subjects).forEach(subj => {
       const subjQs = subjects[subj];
-      const totalFolders = Math.ceil(subjQs.length / SET_SIZE);
+      const totalFolders = chunkQuestionsForSubject(subjQs, subj).length;
       for (let fi=0; fi<totalFolders; fi++) {
         const prog = getProgress(p.id, subj, fi);
         totalAttempted += Object.keys(prog.submitted||{}).length;
@@ -1199,11 +1712,49 @@ function renderPlatformList(platforms) {
         </div>
       </div>
       <div class="platform-right">
-        ${!p.builtIn ? `<div class="platform-delete-btn" onclick="event.stopPropagation();deletePlatform('${p.id}','${p.name.replace(/'/g,"\\'")}')" title="Remove">🗑</div>` : ''}
+        ${(!p.builtIn && isAdmin) ? `<div class="platform-delete-btn" onclick="event.stopPropagation();deletePlatform('${p.id}','${p.name.replace(/'/g,"\\'")}')" title="Remove">🗑</div>` : ''}
         <span class="chevron">›</span>
       </div>`;
+    if (!p.builtIn && isAdmin) {
+      attachLongPress(item, () => deletePlatform(p.id, p.name));
+    }
     list.appendChild(item);
   });
+}
+
+// Long-press (touch) / long-click (mouse) gesture helper. Fires `callback`
+// after holding for `duration` ms, and swallows the click that would
+// otherwise fire right after (so it doesn't also trigger the item's normal
+// tap action, e.g. opening the platform).
+function attachLongPress(el, callback, duration = 550) {
+  let timer = null;
+  let triggered = false;
+
+  const start = () => {
+    triggered = false;
+    timer = setTimeout(() => {
+      triggered = true;
+      if (navigator.vibrate) navigator.vibrate(30);
+      callback();
+    }, duration);
+  };
+  const cancel = () => { clearTimeout(timer); };
+  const guardClick = (e) => {
+    if (triggered) {
+      e.stopImmediatePropagation();
+      e.preventDefault();
+      triggered = false;
+    }
+  };
+
+  el.addEventListener('touchstart', start, {passive: true});
+  el.addEventListener('touchend', cancel);
+  el.addEventListener('touchmove', cancel);
+  el.addEventListener('touchcancel', cancel);
+  el.addEventListener('mousedown', start);
+  el.addEventListener('mouseup', cancel);
+  el.addEventListener('mouseleave', cancel);
+  el.addEventListener('click', guardClick, true);
 }
 
 function openPlatform(platformId, platformName) {
@@ -1212,10 +1763,15 @@ function openPlatform(platformId, platformName) {
 }
 
 function deletePlatform(platformId, platformName) {
+  if (!isAdmin) { toast('❌ Admin only'); return; }
   if (!confirm(`Remove "${platformName}" platform? This deletes its questions and progress permanently.`)) return;
   const platforms = LS.get('platforms', []).filter(p => p.id !== platformId);
   LS.set('platforms', platforms);
-  LS.del('platform_' + platformId);
+  LS.del('platform_' + platformId); // clean up any legacy localStorage copy
+  IDB.del('platform_' + platformId);
+  IDB.del('extra_questions_' + platformId);
+  delete window._platformDataCache[platformId];
+  delete window._extraQuestionsCache[platformId];
   // Clean up progress keys for this platform
   for (let i = localStorage.length - 1; i >= 0; i--) {
     const key = localStorage.key(i);
@@ -1278,10 +1834,10 @@ function initHome(platformName) {
   const subjects = getSubjects(currentPlatform);
   Object.keys(subjects).forEach(subj => {
     const subjQs = subjects[subj];
-    const totalFolders = Math.ceil(subjQs.length / SET_SIZE);
-    for (let fi=0; fi<totalFolders; fi++) {
+    const chunksList = chunkQuestionsForSubject(subjQs, subj);
+    for (let fi=0; fi<chunksList.length; fi++) {
       const prog = getProgress(currentPlatform, subj, fi);
-      const chunk = subjQs.slice(fi*SET_SIZE, (fi+1)*SET_SIZE);
+      const chunk = chunksList[fi];
       Object.keys(prog.submitted||{}).forEach(idx => {
         pTotal++;
         const q = chunk[parseInt(idx)];
@@ -1310,13 +1866,14 @@ function renderSubjectList() {
   const sortedSubjects = Object.keys(subjects).sort();
   sortedSubjects.forEach(subj => {
     const qs = subjects[subj];
-    const totalFolders = Math.ceil(qs.length / SET_SIZE);
+    const chunksList = chunkQuestionsForSubject(qs, subj);
+    const totalFolders = chunksList.length;
     let completedFolders = 0, totalAttempted = 0, totalCorrect = 0, totalWrong = 0;
 
     for (let fi = 0; fi < totalFolders; fi++) {
       const prog = getProgress(currentPlatform, subj, fi);
       const answeredKeys = Object.keys(prog.answers || {});
-      const chunk = qs.slice(fi*SET_SIZE, (fi+1)*SET_SIZE);
+      const chunk = chunksList[fi];
       if (answeredKeys.length === chunk.length) completedFolders++;
       totalAttempted += answeredKeys.length;
       answeredKeys.forEach(idx => {
@@ -1355,7 +1912,7 @@ function renderSubjectList() {
   const pwd = getPlatformWrongDeck(currentPlatform);
   if (pwd.length > 0) {
     const wQs = getWrongQuestionsList(currentPlatform);
-    const wFolders = Math.ceil(wQs.length / SET_SIZE);
+    const wFolders = Math.ceil(wQs.length / SET_SIZE); // mixed-subject deck: default size
     const witem = document.createElement('div');
     witem.className = 'subject-item';
     witem.style.borderColor = 'var(--wrong)';
@@ -1396,10 +1953,10 @@ function openSubject(subject) {
   // Stats based on saved answers
   let totalAttempted=0, totalCorrect=0, totalWrong=0;
   if (subject !== WRONG_SUBJECT) {
-    const totalFolders = Math.ceil(qs.length/SET_SIZE);
-    for (let fi=0;fi<totalFolders;fi++) {
+    const chunksList = chunkQuestionsForSubject(qs, subject);
+    for (let fi=0; fi<chunksList.length; fi++) {
       const prog = getProgress(currentPlatform, subject, fi);
-      const chunk = qs.slice(fi*SET_SIZE,(fi+1)*SET_SIZE);
+      const chunk = chunksList[fi];
       Object.keys(prog.answers||{}).forEach(idx => {
         totalAttempted++;
         const q = chunk[parseInt(idx)];
@@ -1419,11 +1976,13 @@ function openSubject(subject) {
 function renderSubfolderList(subject, qs) {
   const list = document.getElementById('subfolder-list');
   list.innerHTML = '';
-  const totalFolders = Math.ceil(qs.length/SET_SIZE);
+  const chunksList = chunkQuestionsForSubject(qs, subject);
+  const { examLocked } = getSetConfig(subject);
 
-  for (let fi=0; fi<totalFolders; fi++) {
-    const chunk = qs.slice(fi*SET_SIZE,(fi+1)*SET_SIZE);
+  for (let fi=0; fi<chunksList.length; fi++) {
+    const chunk = chunksList[fi];
     const prog = getProgress(currentPlatform, subject, fi);
+    const isLocked = examLocked && prog.locked;
     let correct=0, wrong=0, attempted=0;
     Object.keys(prog.answers||{}).forEach(idx => {
       attempted++;
@@ -1437,17 +1996,19 @@ function renderSubfolderList(subject, qs) {
     const pct = chunk.length > 0 ? Math.round(attempted/chunk.length*100) : 0;
     const accPct = attempted > 0 ? Math.round(correct/attempted*100) : 0;
     const barColor = accPct>=75?'var(--correct)':accPct>=50?'var(--warn)':'var(--wrong)';
+    const label = chunk._label || `Set ${fi+1}`;
 
     const item = document.createElement('div');
     item.className = `subfolder-item ${isDone?'complete':isPartial?'partial':''}`;
-    item.onclick = () => openQuiz(subject, fi, false);
+    item.onclick = () => openQuiz(subject, fi);
     item.innerHTML = `
-      <div class="subfolder-num">${isDone?'✓':fi+1}</div>
+      <div class="subfolder-num">${isLocked?'🔒':isDone?'✓':fi+1}</div>
       <div class="subfolder-info">
-        <div class="subfolder-name">Set ${fi+1}${attempted>0?` <span style="font-weight:500;font-size:0.78rem;color:${accPct>=75?'var(--correct)':accPct>=50?'var(--warn)':'var(--wrong)'}">— ${correct}/${chunk.length} (${accPct}%)</span>`:''}</div>
+        <div class="subfolder-name">${label}${attempted>0?` <span style="font-weight:500;font-size:0.78rem;color:${accPct>=75?'var(--correct)':accPct>=50?'var(--warn)':'var(--wrong)'}">— ${correct}/${chunk.length} (${accPct}%)</span>`:''}</div>
         <div class="subfolder-meta">
           <span>${chunk.length} questions</span>
           ${attempted>0?`<span class="correct-pill">✓ ${correct}</span><span class="wrong-pill">✗ ${wrong}</span>`:''}
+          ${isLocked?'<span style="color:var(--t3);font-size:0.75rem">🔒 Submitted — review only</span>':''}
         </div>
       </div>
       <div class="subfolder-right">
@@ -1494,7 +2055,7 @@ function openWrongDeck() {
 function resetSubject() {
   if (!confirm(`Reset ALL progress for ${currentSubject}? This cannot be undone.`)) return;
   const qs = getQuestionsForSubject(currentPlatform, currentSubject);
-  const totalFolders = Math.ceil(qs.length/SET_SIZE);
+  const totalFolders = chunkQuestionsForSubject(qs, currentSubject).length;
   for (let fi=0;fi<totalFolders;fi++) LS.del(progressKey(currentPlatform, currentSubject, fi));
   if (currentSubject === WRONG_SUBJECT) {
     LS.del(`platform_wrong_${currentPlatform}`);
@@ -1521,22 +2082,27 @@ function clearSubjectWrong() {
 }
 
 // ==================== QUIZ ENGINE ====================
-function openQuiz(subject, folderIdx, reviewMode) {
+function openQuiz(subject, folderIdx) {
   const qs = getQuestionsForSubject(currentPlatform, subject);
-  const chunk = qs.slice(folderIdx*SET_SIZE, (folderIdx+1)*SET_SIZE);
-  const totalFolders = Math.ceil(qs.length / SET_SIZE);
-  const isLastSet = (folderIdx === totalFolders - 1) && chunk.length < SET_SIZE;
+  const chunksList = chunkQuestionsForSubject(qs, subject);
+  const chunk = chunksList[folderIdx] || [];
+  const isLastSet = folderIdx === chunksList.length - 1;
+  const { examLocked } = getSetConfig(subject);
+  const prog = getProgress(currentPlatform, subject, folderIdx);
+  const isLocked = examLocked && prog.locked;
   currentFolderIdx = folderIdx;
   quizIsWrongDeck = false;
-  startQuizWithQuestions(subject, folderIdx, chunk, reviewMode, isLastSet);
+  if (isLocked) toast('🔒 Submitted section — review only, answers can\'t be changed');
+  startQuizWithQuestions(subject, folderIdx, chunk, false, isLastSet, isLocked);
 }
 
-function startQuizWithQuestions(subject, folderIdx, questions, reviewMode=false, isLastSet=false) {
+function startQuizWithQuestions(subject, folderIdx, questions, reviewMode=false, isLastSet=false, locked=false) {
   currentSubject = subject;
   currentFolderIdx = folderIdx;
   quizQuestions = questions;
   quizReviewMode = reviewMode;
-  quizIsLastSet = isLastSet && !reviewMode;
+  quizLocked = locked;
+  quizIsLastSet = isLastSet && !reviewMode && !locked;
 
   if (!reviewMode && folderIdx >= 0) {
     const prog = getProgress(currentPlatform, subject, folderIdx);
@@ -1550,13 +2116,13 @@ function startQuizWithQuestions(subject, folderIdx, questions, reviewMode=false,
 
   quizCurrentIdx = 0;
 
-  const setLabel = folderIdx === -1 ? 'Wrong Deck' : folderIdx === -999 ? 'Global Wrong Deck' : `Set ${folderIdx+1}`;
+  const setLabel = folderIdx === -1 ? 'Wrong Deck' : folderIdx === -999 ? 'Global Wrong Deck' : (questions._label || `Set ${folderIdx+1}`);
   const subjDisplay = subject === WRONG_SUBJECT ? 'Wrong Questions' : subject;
-  document.getElementById('quiz-subtitle').textContent = `${subjDisplay} — ${setLabel}`;
+  document.getElementById('quiz-subtitle').textContent = `${subjDisplay} — ${setLabel}${locked?' 🔒':''}`;
 
   showScreen('screen-quiz');
   buildQuickNav();
-  if (!reviewMode) {
+  if (!reviewMode && !locked) {
     if (quizIsLastSet) {
       stopTimer();
     } else {
@@ -1567,6 +2133,7 @@ function startQuizWithQuestions(subject, folderIdx, questions, reviewMode=false,
   }
   renderQuestion(0);
 }
+
 
 function renderQuestion(idx) {
   quizCurrentIdx = idx;
@@ -1606,6 +2173,13 @@ function renderQuestion(idx) {
   imgEl.innerHTML = '';
   (q.images||[]).forEach(img => {
     if (img.url) {
+      if (img.unconfirmed) {
+        const warn = document.createElement('div');
+        warn.className = 'q-image-warn';
+        warn.textContent = '⚠️ Best-guess match from source PDF — not verified, may not be the exact image for this question';
+        imgEl.appendChild(warn);
+        imgEl.appendChild(document.createElement('br'));
+      }
       const el = document.createElement('img');
       el.src = img.url; el.alt = img.caption||''; el.crossOrigin='anonymous';
       imgEl.appendChild(el);
@@ -1618,7 +2192,7 @@ function renderQuestion(idx) {
   q.options.forEach((opt, oi) => {
     const btn = document.createElement('button');
     let cls = 'option-btn';
-    if (quizReviewMode) {
+    if (isReadOnly()) {
       cls += ' disabled';
       if (opt.is_correct) cls += ' correct';
       else if (quizAnswers[idx] === oi) cls += ' wrong';
@@ -1626,7 +2200,7 @@ function renderQuestion(idx) {
       cls += ' selected';
     }
     btn.className = cls;
-    btn.onclick = () => !quizReviewMode && selectOption(oi);
+    btn.onclick = () => !isReadOnly() && selectOption(oi);
     btn.innerHTML = `<span class="opt-letter">${opt.id}</span><span class="opt-text">${opt.text}</span>`;
     optsEl.appendChild(btn);
   });
@@ -1635,7 +2209,7 @@ function renderQuestion(idx) {
   const expBox = document.getElementById('explanation-box');
   const expBody = document.getElementById('exp-body');
   const ri = document.getElementById('result-indicator');
-  if (quizReviewMode) {
+  if (isReadOnly()) {
     expBody.innerHTML = (q.explanation||'').trim() || '<em style="color:var(--t3)">No explanation available.</em>';
     expBox.classList.add('show');
     const ans = quizAnswers[idx];
@@ -1656,7 +2230,7 @@ function renderQuestion(idx) {
   // ss-row only relevant in review mode now
   const ssRow = document.getElementById('ss-row');
   const markBtn = document.getElementById('mark-wrong-btn');
-  if (quizReviewMode) {
+  if (isReadOnly()) {
     ssRow.classList.add('show');
     markBtn.textContent = quizMarkedWrong[idx] ? '⚑ Marked Wrong' : '⚑ Mark Wrong';
     markBtn.style.background = quizMarkedWrong[idx] ? 'var(--wrong)' : '';
@@ -1671,7 +2245,7 @@ function renderQuestion(idx) {
   const ctrlMark = document.getElementById('ctrl-mark');
   const ctrlSave = document.getElementById('ctrl-save');
   const ctrlNext = document.getElementById('ctrl-next');
-  if (quizReviewMode) {
+  if (isReadOnly()) {
     if (ctrlClear) ctrlClear.style.display='none';
     if (ctrlMark) ctrlMark.style.display='none';
     if (ctrlSave) ctrlSave.style.display='none';
@@ -1688,9 +2262,9 @@ function renderQuestion(idx) {
 
   // Timer: master set timer runs continuously (not per-question) unless this is the
   // leftover/last partial set, which uses a strict 1-min-per-question timer.
-  if (!quizReviewMode && quizIsLastSet) {
+  if (!isReadOnly() && quizIsLastSet) {
     startLastSetQTimer();
-  } else if (!quizReviewMode) {
+  } else if (!isReadOnly()) {
     updateSetTimerUI();
   } else {
     stopTimer();
@@ -1702,7 +2276,7 @@ function renderQuestion(idx) {
 }
 
 function selectOption(oi) {
-  if (quizReviewMode) return;
+  if (quizReviewMode || quizLocked) return;
   quizAnswers[quizCurrentIdx] = oi;
   renderQuestion(quizCurrentIdx);
 }
@@ -1718,24 +2292,29 @@ function persistAndAdvance() {
 }
 
 function saveAndNext() {
-  if (quizReviewMode) return;
+  if (quizReviewMode || quizLocked) return;
   persistAndAdvance();
 }
 
 function markForReviewNext() {
-  if (quizReviewMode) return;
+  if (quizReviewMode || quizLocked) return;
   quizMarkedWrong[quizCurrentIdx] = true;
   persistAndAdvance();
 }
 
 function clearResponse() {
-  if (quizReviewMode) return;
+  if (quizReviewMode || quizLocked) return;
   delete quizAnswers[quizCurrentIdx];
   renderQuestion(quizCurrentIdx);
 }
 
 function finishQuiz() {
   stopTimer();
+  if (!quizReviewMode && getSetConfig(currentSubject).examLocked && currentFolderIdx >= 0) {
+    const prog = getProgress(currentPlatform, currentSubject, currentFolderIdx);
+    prog.locked = true;
+    LS.set(progressKey(currentPlatform, currentSubject, currentFolderIdx), prog);
+  }
   showCompleteModal();
 }
 
@@ -1796,7 +2375,7 @@ function initSwipe() {
 function quizNext() {
   disableSwipeToNext();
   if (quizCurrentIdx < quizQuestions.length-1) renderQuestion(quizCurrentIdx+1);
-  else if (quizReviewMode) { goSubject(); }
+  else if (isReadOnly()) { goSubject(); }
   else showCompleteModal();
 }
 function quizPrev() {
@@ -1840,7 +2419,7 @@ function updateQuickNav() {
     const answered = quizAnswers[i] !== undefined;
     const marked = !!quizMarkedWrong[i];
     const visited = !!quizVisited[i];
-    if (quizReviewMode) {
+    if (isReadOnly()) {
       const q = quizQuestions[i];
       if (answered && q.options[quizAnswers[i]]?.is_correct) dot.classList.add('correct');
       else if (answered) dot.classList.add('wrong');
@@ -1855,11 +2434,15 @@ function updateQuickNav() {
 }
 
 // ==================== TIMER ====================
-// Master 45-min timer for the whole set (runs continuously, not per-question)
+// Master timer for the whole set (runs continuously, not per-question).
+// Duration comes from getSetConfig(currentSubject) — default 45 min/50 Q,
+// but some subjects (e.g. NEET PG / FMGE previous papers) use 42 min/40 Q.
 let setTimerSecLeft = SET_TIME_SEC;
+let setTimerTotalSec = SET_TIME_SEC;
 function startSetTimer() {
   stopTimer();
-  setTimerSecLeft = SET_TIME_SEC;
+  setTimerTotalSec = getSetConfig(currentSubject).timeSec;
+  setTimerSecLeft = setTimerTotalSec;
   timerInterval = setInterval(() => {
     setTimerSecLeft--;
     updateSetTimerUI();
@@ -1877,7 +2460,7 @@ function updateSetTimerUI() {
   const color = setTimerSecLeft>300?'var(--correct)':setTimerSecLeft>60?'var(--warn)':'var(--wrong)';
   document.getElementById('timer-val').textContent = `${m}:${s.toString().padStart(2,'0')}`;
   document.getElementById('timer-val').style.color = color;
-  document.getElementById('timer-fill').style.width = Math.max(0,(setTimerSecLeft/SET_TIME_SEC*100))+'%';
+  document.getElementById('timer-fill').style.width = Math.max(0,(setTimerSecLeft/setTimerTotalSec*100))+'%';
   document.getElementById('timer-fill').style.background = color;
 }
 
@@ -1927,7 +2510,7 @@ function showCompleteModal() {
   });
   recordAnswerBatch(correct, wrong);
   saveProgress(currentPlatform, currentSubject, currentFolderIdx);
-  if (!quizReviewMode) logSetCompleted();
+  if (!isReadOnly()) logSetCompleted();
 
   const total = quizQuestions.length;
   const pct = Math.round(correct/total*100);
@@ -2186,40 +2769,87 @@ function handlePlatformFile(input) {
   document.querySelector('#upload-drop-zone div:nth-child(2)').textContent = '✅ ' + file.name;
 }
 
-function addPlatform() {
+// Reads a File in small slices instead of one giant string, so huge exports
+// (tens/hundreds of MB) don't blow past a phone browser's memory limit.
+// Supports two formats:
+//   - NDJSON: one JSON question object per line (our own exports use this)
+//   - Plain JSON array / HTML `const allQuestions = [...]`: read whole file
+//     (fine for smaller files; large old-style files should be re-exported
+//     as NDJSON)
+async function parseLargeFile(file, onProgress) {
+  const CHUNK = 2 * 1024 * 1024; // 2MB per slice
+  const total = file.size;
+
+  // Peek at the first non-whitespace character to detect NDJSON vs JSON array/HTML
+  const head = await file.slice(0, 4096).text();
+  const trimmed = head.replace(/^\uFEFF/, '').trimStart();
+
+  if (trimmed.startsWith('{')) {
+    // NDJSON: one object per line — parse chunk by chunk, never holding the
+    // whole file as one string.
+    const questions = [];
+    let leftover = '';
+    let offset = 0;
+    let lineErrors = 0;
+    while (offset < total) {
+      const slice = file.slice(offset, Math.min(offset + CHUNK, total));
+      const text = await slice.text();
+      offset += CHUNK;
+      const combined = leftover + text;
+      const lines = combined.split('\n');
+      leftover = lines.pop(); // last (possibly incomplete) line carries over
+      for (const line of lines) {
+        const t = line.trim();
+        if (!t) continue;
+        try { questions.push(JSON.parse(t)); } catch { lineErrors++; }
+      }
+      if (onProgress) onProgress(Math.min(100, Math.round(offset / total * 100)));
+    }
+    const t = leftover.trim();
+    if (t) { try { questions.push(JSON.parse(t)); } catch { lineErrors++; } }
+    if (questions.length === 0) throw new Error('Could not parse file');
+    return questions;
+  }
+
+  // Fallback: whole-file JSON array or HTML `const allQuestions = [...]`.
+  // Only safe for reasonably small files.
+  const content = await file.text();
+  try { return JSON.parse(content); }
+  catch {
+    const match = content.match(/const allQuestions\s*=\s*(\[[\s\S]*?\]);\s*\n/);
+    if (!match) throw new Error('Could not parse file');
+    return JSON.parse(match[1].replace(/,(\s*[}\]])/g,'$1'));
+  }
+}
+
+async function addPlatform() {
+  if (!isAdmin) { toast('❌ Admin only'); return; }
   const name = document.getElementById('platform-name-input').value.trim();
   if (!name) { toast('Enter platform name!'); return; }
   if (!pendingPlatformFile) { toast('Select a file!'); return; }
 
-  const reader = new FileReader();
-  reader.onload = (e) => {
-    try {
-      let questions;
-      const content = e.target.result;
-      // Try JSON first
-      try { questions = JSON.parse(content); }
-      catch {
-        // Try extracting from HTML
-        const match = content.match(/const allQuestions\s*=\s*(\[[\s\S]*?\]);\s*\n/);
-        if (!match) throw new Error('Could not parse file');
-        questions = JSON.parse(match[1].replace(/,(\s*[}\]])/g,'$1'));
-      }
-      if (!Array.isArray(questions)) throw new Error('Invalid format');
+  try {
+    const questions = await parseLargeFile(pendingPlatformFile, (pct) => {
+      toast(`⏳ Reading file… ${pct}%`);
+    });
+    if (!Array.isArray(questions) || questions.length === 0) throw new Error('Invalid or empty file');
 
-      const pId = 'plat_' + Date.now();
-      const platforms = LS.get('platforms', []);
-      platforms.push({id: pId, name});
-      LS.set('platforms', platforms);
-      LS.set('platform_' + pId, {name, questions});
+    const pId = 'plat_' + Date.now();
+    const platforms = LS.get('platforms', []);
+    platforms.push({id: pId, name});
+    LS.set('platforms', platforms);
+    window._platformDataCache[pId] = {name, questions};
+    window._extraQuestionsCache[pId] = [];
+    toast(`⏳ Saving ${questions.length} questions…`);
+    const ok = await IDB.set('platform_' + pId, {name, questions});
+    if (!ok) throw new Error('Could not save — storage may be full');
 
-      closeUploadModal();
-      initPlatformsHub();
-      toast(`✅ ${name} added — ${questions.length} questions`);
-    } catch(err) {
-      toast('❌ Could not parse file: ' + err.message);
-    }
-  };
-  reader.readAsText(pendingPlatformFile);
+    closeUploadModal();
+    initPlatformsHub();
+    toast(`✅ ${name} added — ${questions.length} questions`);
+  } catch(err) {
+    toast('❌ Could not parse file: ' + err.message);
+  }
 }
 
 // ==================== ADD QUESTIONS TO EXISTING SUBJECT ====================
@@ -2311,6 +2941,7 @@ function handleAddQuestionsFile(input) {
 }
 
 function confirmAddQuestions() {
+  if (!isAdmin) { toast('❌ Admin only'); return; }
   if (!pendingAddQuestionsParsed || !pendingAddQuestionsParsed.length) return;
 
   // Force every incoming question into the currently open subject,
@@ -2364,12 +2995,12 @@ function exitQuiz() {
 document.addEventListener('keydown', (e) => {
   if (!document.getElementById('screen-quiz').classList.contains('active')) return;
   const k = e.key.toLowerCase();
-  if (['a','b','c','d'].includes(k) && !quizReviewMode) {
+  if (['a','b','c','d'].includes(k) && !isReadOnly()) {
     const qi = k.charCodeAt(0)-97;
     if (qi < quizQuestions[quizCurrentIdx].options.length) selectOption(qi);
   }
-  if (e.key==='Enter' && !quizReviewMode) { e.preventDefault(); saveAndNext(); }
-  if (e.key==='ArrowRight') { e.preventDefault(); quizReviewMode ? quizNext() : saveAndNext(); }
+  if (e.key==='Enter' && !isReadOnly()) { e.preventDefault(); saveAndNext(); }
+  if (e.key==='ArrowRight') { e.preventDefault(); isReadOnly() ? quizNext() : saveAndNext(); }
   if (e.key==='ArrowLeft') { e.preventDefault(); quizPrev(); }
 });
 
@@ -2383,12 +3014,15 @@ function toast(msg, duration=2500) {
 
 // ==================== INIT ====================
 window.addEventListener('load', () => {
-  if (typeof allQuestions !== 'undefined') {
-    initPlatformsHub();
-    initSwipe();
-  } else {
+  if (typeof allQuestions === 'undefined') {
     document.body.innerHTML='<div style="color:red;padding:20px">Error: Questions not loaded</div>';
+    return;
   }
+  const licenseInput = document.getElementById('license-code-input');
+  if (licenseInput) {
+    licenseInput.addEventListener('keydown', (e) => { if (e.key === 'Enter') submitLicenseCode(); });
+  }
+  checkLicenseAndBoot();
 });
 </script>
 
